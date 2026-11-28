@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using Emgu.CV;
+using Emgu.CV.CvEnum;
 using Emgu.CV.Structure;
 
 namespace WindowsFormsApp56
@@ -13,6 +17,15 @@ namespace WindowsFormsApp56
     {
         /// <summary>Bir öğrenci için yakalanacak yüz karesi sayısı.</summary>
         public const int HedefKareSayisi = 15;
+
+        /// <summary>Kaydedilecek yüz kutusunun en küçük genişliği ve yüksekliği (piksel).</summary>
+        public const int MinYuzBoyutu = 120;
+
+        /// <summary>İki kayıt arasında beklenecek en kısa süre (ms).</summary>
+        public const int KareAraligiMs = 300;
+
+        /// <summary>Laplacian varyansı bunun altındaysa kare bulanık sayılır.</summary>
+        public const double BulaniklikEsigi = 60.0;
 
         private readonly PictureBox pictureBox = new PictureBox();
         private readonly TextBox txtOgrenciNo = new TextBox();
@@ -28,6 +41,14 @@ namespace WindowsFormsApp56
         private readonly BusinessRecognition _tanima;
         private readonly IOgrenciServisi _servis;
         private VideoCapture _capture;
+
+        // Yakalama durumu
+        private readonly List<string> _kaydedilenler = new List<string>(); // bu oturumda yazılan png yolları
+        private readonly Stopwatch _sonKayitSayaci = new Stopwatch();
+        private bool _yakalaniyor;
+        private bool _tamamlandi;
+        private string _ogrenciNo;
+        private string _adSoyad;
 
         public OgrenciKayitForm(BusinessRecognition tanima, IOgrenciServisi servis)
         {
@@ -153,13 +174,21 @@ namespace WindowsFormsApp56
         private void Timer_Tick(object sender, EventArgs e)
         {
             if (_capture == null) return;
+
+            bool hedefeUlasildi = false;
             try
             {
                 using (var frame = _capture.QueryFrame())
                 {
                     if (frame == null || frame.IsEmpty) return;
 
-                    CerceveCiz(frame, _tanima.DetectFaces(frame));
+                    var yuzler = _tanima.DetectFaces(frame);
+
+                    // Yüz, çerçeve çizilmeden ÖNCE temiz kareden kesilip kaydedilir; bu sıra değişmemeli.
+                    if (_yakalaniyor)
+                        hedefeUlasildi = KareyiIsle(frame, yuzler);
+
+                    CerceveCiz(frame, yuzler);
 
                     var old = pictureBox.Image;
                     pictureBox.Image = frame.ToBitmap();
@@ -168,10 +197,167 @@ namespace WindowsFormsApp56
             }
             catch (Exception ex)
             {
+                bool yarimKaldi = _yakalaniyor;
                 KamerayiKapat();
-                Dogrula();
-                MessageBox.Show(this, "Görüntü işlenirken hata: " + ex.Message, "Hata",
+                if (yarimKaldi) YarimKaydiGeriAl();
+                YakalamaModu(false); // alanları açar, ilerlemeyi sıfırlar, Dogrula çağırır
+
+                MessageBox.Show(this,
+                    "Görüntü işlenirken hata: " + ex.Message +
+                    (yarimKaldi ? "\r\nYarım kalan kayıt silindi." : ""),
+                    "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (hedefeUlasildi) KaydiTamamla();
+        }
+
+        /// <summary>
+        /// Yakalama modunda tek bir kareyi değerlendirir; uygunsa yüzü kaydeder ve durum yazısını günceller.
+        /// Çerçeve çizilmeden önce çağrılmalıdır.
+        /// </summary>
+        /// <returns>Hedef kare sayısına ulaşıldıysa true.</returns>
+        private bool KareyiIsle(Mat frame, Rectangle[] yuzler)
+        {
+            string uyari = null;
+
+            if (yuzler.Length != 1)
+                uyari = "Kadrajda tek kişi olmalı";
+            else if (yuzler[0].Width < MinYuzBoyutu || yuzler[0].Height < MinYuzBoyutu)
+                uyari = "Biraz yaklaşın";
+            else if (!_sonKayitSayaci.IsRunning || _sonKayitSayaci.ElapsedMilliseconds >= KareAraligiMs)
+            {
+                using (var yuz = new Mat(frame, yuzler[0])) // henüz çizim yapılmamış karenin bölgesi
+                {
+                    if (Bulanik(yuz))
+                    {
+                        uyari = "Görüntü bulanık, sabit durun";
+                    }
+                    else
+                    {
+                        _kaydedilenler.Add(_tanima.Classifier.SaveFace(yuz, _ogrenciNo));
+                        _sonKayitSayaci.Restart();
+                        progressBar.Value = _kaydedilenler.Count;
+                    }
+                }
+            }
+            // Aralık dolmadıysa sadece beklenir, uyarı yazılmaz.
+
+            int kaydedilen = _kaydedilenler.Count;
+            lblDurum.Text = (uyari ?? Yonlendirme(kaydedilen)) + "  (" + kaydedilen + "/" + HedefKareSayisi + ")";
+            return kaydedilen >= HedefKareSayisi;
+        }
+
+        /// <summary>Yüzün gri halindeki Laplacian varyansı eşiğin altındaysa true döner.</summary>
+        private static bool Bulanik(Mat yuzBgr)
+        {
+            using (var gri = new Mat())
+            using (var laplacian = new Mat())
+            {
+                CvInvoke.CvtColor(yuzBgr, gri, ColorConversion.Bgr2Gray);
+                CvInvoke.Laplacian(gri, laplacian, DepthType.Cv64F);
+
+                var ortalama = new MCvScalar();
+                var stdSapma = new MCvScalar();
+                CvInvoke.MeanStdDev(laplacian, ref ortalama, ref stdSapma);
+
+                return stdSapma.V0 * stdSapma.V0 < BulaniklikEsigi;
+            }
+        }
+
+        private static string Yonlendirme(int kaydedilen)
+        {
+            if (kaydedilen <= 4) return "Kameraya düz bakın";
+            if (kaydedilen <= 7) return "Başınızı hafifçe sağa çevirin";
+            if (kaydedilen <= 10) return "Başınızı hafifçe sola çevirin";
+            return "Başınızı hafifçe yukarı/aşağı eğin";
+        }
+
+        /// <summary>
+        /// Önce modeli eğitir, sonra öğrenciyi kaydeder. Herhangi bir adım başarısız olursa yakalanan
+        /// yüzleri siler, modeli kayıt öncesi haline döndürür ve formu başa alır; json'a hiçbir şey yazılmaz.
+        /// </summary>
+        private void KaydiTamamla()
+        {
+            _yakalaniyor = false; // önizleme sürer, yeni kare kaydedilmez
+            lblDurum.Text = "Kaydediliyor...";
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                // Kaydet en son: ondan önceki her hata json'a dokunmadan geri alınabilir
+                if (!_tanima.Classifier.Train())
+                    throw new InvalidOperationException("Model eğitilemedi: kaydedilen yüz resimleri okunamadı.");
+
+                _servis.Kaydet(new OgrenciKayitIstegi
+                {
+                    OgrenciNo = _ogrenciNo,
+                    AdSoyad = _adSoyad,
+                    RizaVerildi = true,
+                    RizaTarihi = DateTime.Now,
+                    RizaSurumu = RizaMetni.Surum
+                });
+            }
+            catch (Exception ex)
+            {
+                YarimKaydiGeriAl();
+
+                // Train başta modeli sıfırladığı için, hata Train'de olsa da model kayıt öncesi haline döndürülmeli
+                string ek = "";
+                try
+                {
+                    _tanima.Classifier.Train();
+                }
+                catch (Exception)
+                {
+                    ek = "\r\nTanıma modeli yeniden eğitilemedi, Form1'den 'Eğit'e basın";
+                }
+
+                Cursor = Cursors.Default;
+                YakalamaModu(false);
+                MessageBox.Show(this, "Kayıt tamamlanamadı: " + ex.Message + ek, "Hata",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            Cursor = Cursors.Default;
+
+            _tamamlandi = true;
+            MessageBox.Show(this,
+                "Kayıt tamamlandı: " + _adSoyad + " (" + _ogrenciNo + "), " + _kaydedilenler.Count + " yüz",
+                "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        /// <summary>Bu oturumda kaydedilen yüz resimlerini siler. Silinemeyen dosya diğerlerini engellemez.</summary>
+        private void YarimKaydiGeriAl()
+        {
+            foreach (var yol in _kaydedilenler)
+            {
+                try
+                {
+                    if (File.Exists(yol)) File.Delete(yol);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            _kaydedilenler.Clear();
+        }
+
+        /// <summary>Yakalama moduna girer ya da yakalama öncesi duruma döner.</summary>
+        private void YakalamaModu(bool acik)
+        {
+            _yakalaniyor = acik;
+            txtOgrenciNo.Enabled = txtAdSoyad.Enabled = chkRiza.Enabled = !acik;
+            progressBar.Value = 0;
+
+            if (acik)
+            {
+                btnBaslat.Enabled = false;
+                lblDurum.Text = Yonlendirme(0) + "  (0/" + HedefKareSayisi + ")";
+            }
+            else
+            {
+                Dogrula();
             }
         }
 
@@ -191,6 +377,8 @@ namespace WindowsFormsApp56
         /// <summary>Girdileri denetler; "Kaydı Başlat" butonunu ve durum etiketini günceller.</summary>
         private void Dogrula()
         {
+            if (_yakalaniyor) return; // yakalama sırasında buton pasif kalır, durum yazısı yakalamaya aittir
+
             string eksik = IlkEksik();
             btnBaslat.Enabled = eksik == null;
             lblDurum.Text = eksik ?? "Hazır. Kaydı başlatabilirsiniz.";
@@ -231,7 +419,11 @@ namespace WindowsFormsApp56
                 return;
             }
 
-            lblDurum.Text = "Yüz yakalama bir sonraki adımda eklenecek";
+            _ogrenciNo = txtOgrenciNo.Text.Trim(); // dosya adı kimliği: isim değil öğrenci no
+            _adSoyad = txtAdSoyad.Text.Trim();
+            _kaydedilenler.Clear();
+            _sonKayitSayaci.Reset(); // ilk uygun kare beklemeden kaydedilsin
+            YakalamaModu(true);
         }
 
         private void BtnIptal_Click(object sender, EventArgs e)
@@ -244,6 +436,9 @@ namespace WindowsFormsApp56
         {
             KamerayiKapat();
             timer.Dispose();
+
+            // İptal ve X ile kapatma buradan geçer; tamamlanmamış kaydın yüzleri silinir
+            if (!_tamamlandi) YarimKaydiGeriAl();
 
             var old = pictureBox.Image;
             pictureBox.Image = null;
