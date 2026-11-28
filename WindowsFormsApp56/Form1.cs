@@ -14,6 +14,7 @@ namespace WindowsFormsApp56
         private readonly Button btnSave = new Button();
         private readonly Button btnTrain = new Button();
         private readonly CheckBox chkRecognize = new CheckBox();
+        private readonly Button btnOgrenciKaydi = new Button();
         private readonly Label lblStatus = new Label();
         private readonly Timer timer = new Timer();
 
@@ -64,12 +65,18 @@ namespace WindowsFormsApp56
             chkRecognize.Location = new Point(670, 212);
             chkRecognize.AutoSize = true;
 
-            lblStatus.Location = new Point(670, 250);
-            lblStatus.Size = new Size(210, 240);
+            btnOgrenciKaydi.Text = "Öğrenci Kaydı";
+            btnOgrenciKaydi.Location = new Point(670, 244);
+            btnOgrenciKaydi.Size = new Size(210, 34);
+            btnOgrenciKaydi.Click += BtnOgrenciKaydi_Click;
+
+            lblStatus.Location = new Point(670, 288);
+            lblStatus.Size = new Size(210, 202);
 
             Controls.AddRange(new Control[]
             {
-                pictureBox, lblName, txtName, btnCamera, btnSave, btnTrain, chkRecognize, lblStatus
+                pictureBox, lblName, txtName, btnCamera, btnSave, btnTrain, chkRecognize,
+                btnOgrenciKaydi, lblStatus
             });
         }
 
@@ -86,7 +93,7 @@ namespace WindowsFormsApp56
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Başlatma hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                btnCamera.Enabled = btnSave.Enabled = btnTrain.Enabled = false;
+                btnCamera.Enabled = btnSave.Enabled = btnTrain.Enabled = btnOgrenciKaydi.Enabled = false;
             }
         }
 
@@ -205,6 +212,18 @@ namespace WindowsFormsApp56
             {
                 MessageBox.Show("Eğitim hatası: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void BtnOgrenciKaydi_Click(object sender, EventArgs e)
+        {
+            if (_capture != null) StopCamera(); // iki form aynı kamerayı açamaz
+
+            var servis = new YerelOgrenciServisi(
+                Path.Combine(_recognition.Classifier.FacesFolder, "ogrenciler.json"));
+            using (var form = new OgrenciKayitForm(_recognition, servis))
+                form.ShowDialog(this);
+
+            SetStatus("Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
         }
 
         private void SetStatus(string text)
