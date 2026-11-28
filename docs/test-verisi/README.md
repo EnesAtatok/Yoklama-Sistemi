@@ -58,3 +58,9 @@ Tarihler ISO 8601 biçimindedir ve `+03:00` saat dilimini kullanır.
   "Sınırı aşan ama ara sıra gelen öğrenci" durumunu test etmek için var.
 - 1231600022 – Özge Erdoğan: BLM305'te 4/4, BLM311'de 4/4 yok; hiçbir yoklama kaydı yok.
   "Hiç kaydı olmayan öğrenci" durumunu test etmek için var.
+
+## Doğruluk testi
+
+- `dogruluk-test-plani.md`: Yüz tanıma doğruluğunun kaç kişiyle, hangi koşullarda ve hangi formüllerle ölçüleceğini anlatan protokoldür.
+- `dogruluk-sonuclari-sablonu.csv`: Denemelerin tek tek işlendiği sonuç şablonudur (UTF-8 BOM'lu, `;` ayraçlı, Excel'de doğrudan açılır).
+- `gonullu-riza-formu.md`: Teste katılan her gönüllüye yazdırılıp imzalatılacak açık rıza formudur.
