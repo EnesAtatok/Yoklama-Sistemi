@@ -1,0 +1,16 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Ortam değişkenleri (.env.example repoda kalır)
+.env
+.env.*
+!.env.example
+
+# Günlükler
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
