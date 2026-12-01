@@ -120,20 +120,29 @@ namespace WindowsFormsApp56
             return true;
         }
 
-        /// <summary>Verilen yüzü tanır. Eşleşme yoksa "Bilinmiyor" döner.</summary>
-        public string Recognize(Mat faceBgr, out double distance)
+        /// <summary>
+        /// Verilen yüzü tanır. Eşik aşılsa bile en yakın kişiyi ve uzaklığı döndürür
+        /// (doğruluk testindeki eşik analizi için gerekir).
+        /// </summary>
+        public TanimaSonucu Tani(Mat faceBgr)
         {
-            distance = double.NaN;
-            if (!IsTrained) return Unknown;
+            if (!IsTrained) return TanimaSonucu.Bos;
 
             using (var prepared = Prepare(faceBgr))
             {
                 var result = _recognizer.Predict(prepared);
-                distance = result.Distance;
-                if (result.Label >= 0 && result.Label < _names.Count && result.Distance <= Threshold)
-                    return _names[result.Label];
-                return Unknown;
+                if (result.Label < 0 || result.Label >= _names.Count) return TanimaSonucu.Bos;
+
+                return new TanimaSonucu(_names[result.Label], result.Distance, result.Distance <= Threshold);
             }
+        }
+
+        /// <summary>Verilen yüzü tanır. Eşleşme yoksa "Bilinmiyor" döner.</summary>
+        public string Recognize(Mat faceBgr, out double distance)
+        {
+            var sonuc = Tani(faceBgr);
+            distance = sonuc.Mesafe;
+            return sonuc.Tanindi ? sonuc.EnYakinEtiket : Unknown;
         }
 
         /// <summary>Resmi gri tonlamalı okur (CvInvoke.Imread ASCII dışı yollarda çalışmaz).</summary>

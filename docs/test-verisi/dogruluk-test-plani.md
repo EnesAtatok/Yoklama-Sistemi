@@ -8,10 +8,10 @@ ne sıklıkla kabul ediyor ve hangi eşik değeri bu ikisini en iyi dengeliyor?
 ## Ön koşullar
 
 - Kayıt ekranı (öğrenci başına 15 yüz karesi) ve tanıma aynı bilgisayarda, aynı kamerayla çalışıyor.
-- **Test modu (K1'den istenecek):** Uygulama şu an "Bilinmiyor" durumunda ekranda ne uzaklığı ne de en yakın
-  kişiyi gösteriyor. Eşik analizinde 80'in üstü (90–120) hesaplanabilsin diye, test sırasında ekranda her zaman
-  en yakın öğrenci no ve uzaklık görünmeli, ör. `Bilinmiyor (9000000004, 93)`. Bu yapılamazsa eşik analizi
-  50–80 ile sınırlı kalır; raporda bu belirtilir.
+- **Test modu:** Test boyunca ana ekrandaki **Test modu** kutusu işaretli olur. Bu modda ekranda ad yerine
+  öğrenci no görünür ve "Bilinmiyor" durumunda da en yakın öğrenci no ile uzaklık yazılır, ör.
+  `Bilinmiyor (9000000004, 93)`. Böylece eşik analizinde 80'in üstü (90–120) de hesaplanabilir.
+  **Eşik (uzaklık)** kutusu test boyunca 80'de kalır.
 - Sonuçlar `dogruluk-sonuclari-sablonu.csv` dosyasının bir kopyasına (`dogruluk-sonuclari.csv`) yazılır.
 
 ## Katılımcılar

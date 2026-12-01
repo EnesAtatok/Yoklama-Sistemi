@@ -45,9 +45,23 @@ Kayıt sırasında çıkabilecek uyarılar:
 
 Kaydedilen yüzlerin dosya adı öğrenci numarasıdır (ör. `1231602057_1.png`). Öğrenci bilgileri ve rıza kaydı `TrainedFaces/ogrenciler.json` dosyasında tutulur.
 
+### Tanıma ekranı
+
+Tanınan öğrencinin üstünde ad soyadı ve uzaklık görünür, ör. `Ayse Kaya (52)` (Türkçe harfler ekranda ASCII'ye çevrilir).
+Adı `ogrenciler.json`'da bulunmayan kişilerde (ör. eski **Yüzü Kaydet** ile kaydedilenler) dosya adındaki isim ya da numara görünür.
+Eşiği geçemeyen yüzler kırmızı çerçeveyle `Bilinmiyor` olarak gösterilir.
+
+**Test modu** kutusu doğruluk testi içindir (`docs/test-verisi/dogruluk-test-plani.md`):
+
+- Ad yerine öğrenci numarası gösterilir: `9000000001 (52)`
+- `Bilinmiyor` durumunda da en yakın öğrenci no ve uzaklık yazılır: `Bilinmiyor (9000000004, 93)`
+
+Böylece eşik analizinde 80'in üstündeki eşikler (90–120) de hesaplanabilir.
+
 ## Ayar
 
-Tanıma hassasiyeti `Classifier_Train.cs` dosyasındaki `Threshold` değeriyle ayarlanır (varsayılan `80`):
+Tanıma hassasiyeti ana ekrandaki **Eşik (uzaklık)** kutusundan ayarlanır (varsayılan `80`, `Classifier_Train.cs` içindeki `Threshold`).
+Kutudaki değer program kapanınca kaydedilmez; kalıcı değişiklik için `Threshold` değerini değiştir:
 
 - Yabancılar tanıdık biri olarak görünüyorsa değeri **düşür**.
 - Tanıdık kişiler "Bilinmiyor" çıkıyorsa değeri **yükselt**.
@@ -68,8 +82,9 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 | Dosya | Görevi |
 |---|---|
 | `Form1.cs` | Arayüz, kamera ve butonlar |
-| `BusinessRecognition.cs` | Karede yüz bulma ve isim çizme |
+| `BusinessRecognition.cs` | Karede yüz bulma, ekrana yazılacak etiketi (ad / test modu) oluşturma |
 | `Classifier_Train.cs` | Yüz kaydetme, LBPH eğitimi ve tanıma |
+| `TanimaSonucu.cs` | Tanıma sonucu: en yakın kişi, uzaklık, eşiği geçti mi |
 | `haarcascade_frontalface_default.xml` | OpenCV yüz bulma modeli |
 | `Kayit/OgrenciKayitForm.cs` | Öğrenci kayıt ekranı: bilgi ve rıza alma, yüz yakalama |
 | `Kayit/OgrenciKayitIstegi.cs` | Öğrenci bilgileri ve rıza durumu |
@@ -79,6 +94,6 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 
 ## Bilinen eksikler
 
-- Tanıma ekranı isim yerine öğrenci numarasını gösteriyor. Numarayı isme çevirme işi tanıma tarafında (K1) yapılacak; `IOgrenciServisi.AdSoyadGetir` bu iş için hazır.
+- Canlılık kontrolü yok: telefondaki fotoğrafla tanınmak mümkün (doğruluk testinde ölçülüyor).
 - Öğrenci silme ve rızayı geri alma henüz yok (Aşama 3).
 - Kayıtlar şimdilik yerel. Aşama 2'de `IOgrenciServisi`'nin API'ye bağlanan sürümü yazılacak.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -15,12 +16,16 @@ namespace WindowsFormsApp56
         private readonly Button btnTrain = new Button();
         private readonly CheckBox chkRecognize = new CheckBox();
         private readonly Button btnOgrenciKaydi = new Button();
+        private readonly CheckBox chkTestModu = new CheckBox();
+        private readonly NumericUpDown numEsik = new NumericUpDown();
         private readonly Label lblStatus = new Label();
         private readonly Timer timer = new Timer();
 
         private VideoCapture _capture;
         private BusinessRecognition _recognition;
         private Mat _lastFace;
+        private IOgrenciServisi _ogrenciServisi;
+        private Dictionary<string, string> _adlar = new Dictionary<string, string>();
 
         public Form1()
         {
@@ -70,13 +75,32 @@ namespace WindowsFormsApp56
             btnOgrenciKaydi.Size = new Size(210, 34);
             btnOgrenciKaydi.Click += BtnOgrenciKaydi_Click;
 
-            lblStatus.Location = new Point(670, 288);
-            lblStatus.Size = new Size(210, 202);
+            chkTestModu.Text = "Test modu (no ve uzaklık)";
+            chkTestModu.Location = new Point(670, 288);
+            chkTestModu.AutoSize = true;
+            chkTestModu.CheckedChanged += (s, e) =>
+            {
+                if (_recognition != null) _recognition.TestModu = chkTestModu.Checked;
+            };
+
+            var lblEsik = new Label { Text = "Eşik (uzaklık):", Location = new Point(670, 320), AutoSize = true };
+            numEsik.Location = new Point(790, 316);
+            numEsik.Width = 90;
+            numEsik.Minimum = 1;
+            numEsik.Maximum = 300;
+            numEsik.Value = 80;
+            numEsik.ValueChanged += (s, e) =>
+            {
+                if (_recognition != null) _recognition.Classifier.Threshold = (double)numEsik.Value;
+            };
+
+            lblStatus.Location = new Point(670, 352);
+            lblStatus.Size = new Size(210, 138);
 
             Controls.AddRange(new Control[]
             {
                 pictureBox, lblName, txtName, btnCamera, btnSave, btnTrain, chkRecognize,
-                btnOgrenciKaydi, lblStatus
+                btnOgrenciKaydi, chkTestModu, lblEsik, numEsik, lblStatus
             });
         }
 
@@ -88,12 +112,21 @@ namespace WindowsFormsApp56
                 _recognition = new BusinessRecognition(
                     Path.Combine(baseDir, "haarcascade_frontalface_default.xml"),
                     Path.Combine(baseDir, "TrainedFaces"));
+                numEsik.Value = (decimal)Math.Max(1, Math.Min(300, _recognition.Classifier.Threshold));
+
+                _ogrenciServisi = new YerelOgrenciServisi(
+                    Path.Combine(_recognition.Classifier.FacesFolder, "ogrenciler.json"));
+                AdlariYukle();
+                // Ad, her karede dosyadan değil bellekteki listeden okunur
+                _recognition.AdCozucu = no => _adlar.TryGetValue(no, out var ad) ? ad : null;
+
                 SetStatus("Hazır. Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Başlatma hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnCamera.Enabled = btnSave.Enabled = btnTrain.Enabled = btnOgrenciKaydi.Enabled = false;
+                chkTestModu.Enabled = numEsik.Enabled = false;
             }
         }
 
@@ -218,12 +251,30 @@ namespace WindowsFormsApp56
         {
             if (_capture != null) StopCamera(); // iki form aynı kamerayı açamaz
 
-            var servis = new YerelOgrenciServisi(
-                Path.Combine(_recognition.Classifier.FacesFolder, "ogrenciler.json"));
-            using (var form = new OgrenciKayitForm(_recognition, servis))
+            using (var form = new OgrenciKayitForm(_recognition, _ogrenciServisi))
                 form.ShowDialog(this);
+            AdlariYukle(); // yeni öğrencinin adı tanımada görünsün
 
             SetStatus("Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
+        }
+
+        /// <summary>Öğrenci no → ad soyad listesini kayıt dosyasından yeniden okur.</summary>
+        private void AdlariYukle()
+        {
+            var adlar = new Dictionary<string, string>();
+            try
+            {
+                foreach (var o in _ogrenciServisi.Listele())
+                    if (!string.IsNullOrWhiteSpace(o.OgrenciNo) && !string.IsNullOrWhiteSpace(o.AdSoyad))
+                        adlar[o.OgrenciNo.Trim()] = o.AdSoyad.Trim();
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Kayıt dosyası bozuksa tanıma yine çalışır, adlar yerine numara görünür
+                MessageBox.Show(ex.Message + "\nTanımada ad yerine öğrenci numarası gösterilecek.",
+                    "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            _adlar = adlar;
         }
 
         private void SetStatus(string text)
