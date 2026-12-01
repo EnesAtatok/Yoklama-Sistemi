@@ -16,6 +16,18 @@ namespace WindowsFormsApp56
         private readonly CascadeClassifier _cascade;
         public Classifier_Train Classifier { get; private set; }
 
+        /// <summary>
+        /// Etiketi (öğrenci no) ad soyada çevirir; bulamazsa null döndürmelidir.
+        /// Atanmazsa ekranda etiketin kendisi görünür.
+        /// </summary>
+        public Func<string, string> AdCozucu { get; set; }
+
+        /// <summary>
+        /// Doğruluk testi modu (docs/test-verisi/dogruluk-test-plani.md): ad yerine öğrenci no gösterilir,
+        /// "Bilinmiyor" durumunda da en yakın no ve uzaklık yazılır, ör. "Bilinmiyor (9000000004, 93)".
+        /// </summary>
+        public bool TestModu { get; set; }
+
         public BusinessRecognition(string cascadePath, string facesFolder)
         {
             if (!File.Exists(cascadePath))
@@ -67,10 +79,9 @@ namespace WindowsFormsApp56
                 {
                     using (var face = new Mat(clean, rect))
                     {
-                        double dist;
-                        label = Classifier.Recognize(face, out dist);
-                        if (label == Classifier_Train.Unknown) color = new MCvScalar(0, 0, 255);
-                        else label += " (" + dist.ToString("0") + ")";
+                        var sonuc = Classifier.Tani(face);
+                        label = EtiketOlustur(sonuc);
+                        if (!sonuc.Tanindi) color = new MCvScalar(0, 0, 255);
                     }
                 }
 
@@ -85,6 +96,27 @@ namespace WindowsFormsApp56
             }
 
             return faces.Length;
+        }
+
+        /// <summary>Yüzün üstüne yazılacak metni üretir.</summary>
+        public string EtiketOlustur(TanimaSonucu sonuc)
+        {
+            if (sonuc.EnYakinEtiket == null) return Classifier_Train.Unknown;
+
+            string uzaklik = sonuc.Mesafe.ToString("0");
+            if (TestModu)
+            {
+                return sonuc.Tanindi
+                    ? sonuc.EnYakinEtiket + " (" + uzaklik + ")"
+                    : Classifier_Train.Unknown + " (" + sonuc.EnYakinEtiket + ", " + uzaklik + ")";
+            }
+
+            if (!sonuc.Tanindi) return Classifier_Train.Unknown;
+
+            string ad = null;
+            try { ad = AdCozucu?.Invoke(sonuc.EnYakinEtiket); }
+            catch (Exception) { } // ad bulunamazsa numara gösterilir
+            return (string.IsNullOrWhiteSpace(ad) ? sonuc.EnYakinEtiket : ad) + " (" + uzaklik + ")";
         }
 
         /// <summary>OpenCV'nin Hershey fontu Türkçe harfleri çizemez ("?" çıkar); en yakın ASCII harfe çevir.</summary>
