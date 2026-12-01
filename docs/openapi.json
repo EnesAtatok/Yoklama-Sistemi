@@ -11,8 +11,8 @@
         "tags": [
           "Dersler"
         ],
-        "summary": "Giriş yapan öğretmenin dersleri.",
-        "description": "Yetki: öğretmen (JWT).",
+        "summary": "Öğretmen: kendi dersleri. Kamera: bütün dersler (öğrenci kaydında ders seçimi için).",
+        "description": "Yetki: öğretmen (JWT) veya kamera (cihaz anahtarı).",
         "operationId": "DersleriGetir",
         "responses": {
           "200": {
@@ -32,6 +32,9 @@
         "security": [
           {
             "Bearer": [ ]
+          },
+          {
+            "CihazAnahtari": [ ]
           }
         ]
       }
@@ -93,8 +96,8 @@
         "tags": [
           "Dersler"
         ],
-        "summary": "Kayıtlı öğrenciyi derse ekler. Zaten kayıtlıysa 200.",
-        "description": "Yetki: öğretmen (JWT).",
+        "summary": "Kayıtlı öğrenciyi derse ekler (öğretmen: kendi dersine, kamera: kayıt ekranında seçilen derse). Zaten kayıtlıysa 200.",
+        "description": "Yetki: öğretmen (JWT) veya kamera (cihaz anahtarı).",
         "operationId": "DerseOgrenciEkle",
         "parameters": [
           {
@@ -167,6 +170,9 @@
         "security": [
           {
             "Bearer": [ ]
+          },
+          {
+            "CihazAnahtari": [ ]
           }
         ]
       }

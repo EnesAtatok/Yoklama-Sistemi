@@ -70,11 +70,27 @@ public sealed class DersTestleri(TestUygulamasi uygulama) : IClassFixture<TestUy
     }
 
     [Fact]
-    public async Task Kamera_ogretmen_ucunu_kullanamaz()
+    public async Task Kamera_butun_dersleri_listeler()
     {
+        // Kayıt ekranında öğrencinin derslerini seçmek için
         var yanit = await uygulama.CihazIstemcisi().GetAsync("/api/dersler");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, yanit.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
+        var dersler = await yanit.Content.ReadFromJsonAsync<List<DersDto>>(OrtakJson.Secenekler);
+        Assert.Equal(new[] { TestVerisi.AyseDersId, TestVerisi.BurakDersId }, dersler!.Select(d => d.Id));
+    }
+
+    [Fact]
+    public async Task Kamera_ogretmen_ucunu_kullanamaz()
+    {
+        var kamera = uygulama.CihazIstemcisi();
+
+        var oturumAc = await kamera.PostAsJsonAsync("/api/oturumlar", new { dersId = TestVerisi.AyseDersId });
+        var derstenCikar = await kamera.DeleteAsync(
+            $"/api/dersler/{TestVerisi.AyseDersId}/ogrenciler/{TestVerisi.RizaliOgrenciId}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, oturumAc.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, derstenCikar.StatusCode);
     }
 
     [Fact]

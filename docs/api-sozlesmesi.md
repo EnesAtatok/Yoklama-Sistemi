@@ -162,7 +162,8 @@ Sınır yalnızca bu uçtadır; giriş yapılmış isteklere uygulanmaz. Ayar: `
 ## Dersler
 
 ### `GET /api/dersler`
-**Kim:** panel · **Yetki:** JWT. Yalnızca giriş yapan öğretmenin dersleri, koda göre sıralı.
+**Kim:** panel, kamera · **Yetki:** JWT (yalnızca giriş yapan öğretmenin dersleri) ya da cihaz anahtarı (bütün dersler;
+kayıt ekranında öğrencinin derslerini seçmek için). Koda göre sıralı.
 
 ```json
 [
@@ -183,7 +184,9 @@ Sınır yalnızca bu uçtadır; giriş yapılmış isteklere uygulanmaz. Ayar: `
 `rizaTarihi: null` → açık rıza yok; kamerayla yoklama alınamaz. Hatalar: `404 DERS_BULUNAMADI`.
 
 ### `POST /api/dersler/{id}/ogrenciler`
-**Kim:** panel · **Yetki:** JWT (kendi dersi). Kamerada kaydedilmiş öğrenciyi derse ekler.
+**Kim:** panel, kamera · **Yetki:** JWT (kendi dersi) ya da cihaz anahtarı (her ders). Kamerada kaydedilmiş öğrenciyi
+derse ekler. Kamera bunu kayıt ekranında seçilen dersler için, öğrenci kaydından sonra çağırır.
+Dersten çıkarma (`DELETE`) yalnızca öğretmendedir.
 
 İstek: `{ "ogrenciNo": "1231600031" }` · Yanıt: `201` (eklendi) ya da `200` (zaten kayıtlı), gövde `OgrenciDto`.
 Açık oturum varsa gruba `OturumListesiDegisti` (`derse_eklendi`) gider.
@@ -511,6 +514,9 @@ Taslaktan (iş bölümündeki şema ve uç listesi) sapmalar.
   Eklendi: `GET /api/ogrenciler/{ogrenciNo}`, `PUT /api/ogrenciler/{ogrenciNo}` (ad ve rıza).
 - Eklendi: `POST /api/dersler/{id}/ogrenciler`, `DELETE /api/dersler/{id}/ogrenciler/{ogrenciId}`. Taslakta öğrenciyi
   derse ekleyen uç yoktu; olmasa kamerada kaydedilen öğrenci hiçbir yoklamaya giremezdi.
+- `GET /api/dersler` ve `POST /api/dersler/{id}/ogrenciler` cihaz anahtarına da açık: kamera kayıt ekranında
+  öğrencinin derslerini seçer (kamera zaten bütün dersleri görür). Oturum açma/bitirme, elle düzeltme ve dersten
+  çıkarma yalnızca öğretmendedir.
 - **`OgrenciKayitIstegi`'nde `RizaTarihi` yok**: rıza tarihi sunucu saatinden yazılır. K4'ün yerel modelindeki
   `RizaTarihi` (DateTime.Now) gönderilmez.
 - `POST /api/oturumlar`, `POST /api/yoklama`, `POST /api/ogrenciler`, `POST /api/dersler/{id}/ogrenciler`: yeni kayıtta

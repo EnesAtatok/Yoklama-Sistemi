@@ -334,6 +334,65 @@ export const panelServisi = {
     return (hamListe ?? []).map(ogrenciEsle);
   },
 
+  /**
+   * POST /api/dersler/{id}/ogrenciler
+   * Kamerada kaydedilmiş (sunucuda bulunan) öğrenciyi numarasıyla derse ekler. Zaten kayıtlıysa sorun değildir.
+   */
+  async derseOgrenciEkle(
+    dersId: number,
+    ogrenciNo: string,
+    mod: VeriKaynagiModu,
+    token: string | null
+  ): Promise<Ogrenci> {
+    const no = ogrenciNo.trim();
+    if (!/^\d{10}$/.test(no)) {
+      throw new Error('Öğrenci numarası 10 haneli olmalı ve yalnızca rakam içermeli.');
+    }
+
+    if (mod === 'mock') {
+      const db = mockDbOku();
+      const ogrenci = db.ogrenciler.find((o) => o.ogrenciNo === no);
+      if (!ogrenci) {
+        throw new Error(`${no} numaralı öğrenci bulunamadı. Önce kamera bilgisayarında kaydedilmeli.`);
+      }
+      if (!db.dersOgrencileri.some((x) => x.dersId === dersId && x.ogrenciId === ogrenci.id)) {
+        db.dersOgrencileri.push({ dersId, ogrenciId: ogrenci.id });
+        mockDbYaz(db);
+      }
+      return ogrenci;
+    }
+
+    const ham = await apiIstek<Record<string, unknown>>(`/api/dersler/${dersId}/ogrenciler`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ogrenciNo: no }),
+    });
+    return ogrenciEsle(ham);
+  },
+
+  /**
+   * DELETE /api/dersler/{id}/ogrenciler/{ogrenciId}
+   * Öğrenciyi dersten çıkarır. Eski yoklama kayıtları silinmez, yeniden eklenirse görünür.
+   */
+  async derstenOgrenciCikar(
+    dersId: number,
+    ogrenciId: number,
+    mod: VeriKaynagiModu,
+    token: string | null
+  ): Promise<void> {
+    if (mod === 'mock') {
+      const db = mockDbOku();
+      db.dersOgrencileri = db.dersOgrencileri.filter(
+        (x) => !(x.dersId === dersId && x.ogrenciId === ogrenciId)
+      );
+      mockDbYaz(db);
+      return;
+    }
+
+    await apiIstek<void>(`/api/dersler/${dersId}/ogrenciler/${ogrenciId}`, token, {
+      method: 'DELETE',
+    });
+  },
+
   async dersOzetleriniGetir(
     ogretmenId: number,
     mod: VeriKaynagiModu,

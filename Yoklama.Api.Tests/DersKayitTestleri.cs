@@ -31,6 +31,29 @@ public sealed class DersKayitTestleri
     }
 
     [Fact]
+    public async Task Kamera_kayit_ekraninda_ogrenciyi_herhangi_bir_derse_ekler_ve_yoklama_alir()
+    {
+        // Kayıt ekranında ders seçimi: öğretmen beklenmeden öğrenci seçilen derse yazılır (kamera her dersi görür).
+        using var u = new TestUygulamasi();
+        var kamera = u.CihazIstemcisi();
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        await kamera.OgrenciKaydetAsync(YeniNo, "Yeni Öğrenci");
+
+        var ekle = await kamera.DerseEkleAsync(TestVerisi.AyseDersId, YeniNo);
+        var tekrar = await kamera.DerseEkleAsync(TestVerisi.AyseDersId, YeniNo);
+        var baskaDers = await kamera.DerseEkleAsync(TestVerisi.BurakDersId, YeniNo);
+        var olmayanDers = await kamera.DerseEkleAsync(999, YeniNo);
+        var oturum = await ayse.OturumAcAsync(TestVerisi.AyseDersId);
+        var yoklama = await kamera.YoklamaGonderAsync(oturum.Id, YeniNo);
+
+        Assert.Equal(HttpStatusCode.Created, ekle.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, tekrar.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, baskaDers.StatusCode);
+        Assert.Equal("DERS_BULUNAMADI", (await ProblemYaniti.OkuAsync(olmayanDers)).Kod);
+        Assert.Equal(HttpStatusCode.Created, yoklama.StatusCode);
+    }
+
+    [Fact]
     public async Task Zaten_kayitli_ogrenci_tekrar_eklenince_200_doner()
     {
         using var u = new TestUygulamasi();

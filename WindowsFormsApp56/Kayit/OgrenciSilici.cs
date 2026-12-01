@@ -13,7 +13,8 @@ namespace WindowsFormsApp56
     /// 2) Öğrenci kaydı (ad soyad, rıza) silinir.
     /// 3) Tanıma modeli kalan yüzlerle yeniden eğitilir; silinen öğrenci artık tanınmaz.
     /// Her adım tekrar çalıştırılabilir: yarıda kalan bir silme aynı öğrenci için yeniden denenince kaldığı yerden tamamlanır.
-    /// Not: Sunucudaki kaydın silinmesi (DELETE /api/ogrenciler/{ogrenciNo}) API bağlantısı eklenince buraya eklenecek.
+    /// Sunucudaki kayıt (DELETE /api/ogrenciler/{ogrenciNo}) 2. adımda, servis SunuculuOgrenciServisi ise
+    /// gönderim kuyruğuna yazılarak silinir.
     /// </summary>
     public class OgrenciSilici
     {

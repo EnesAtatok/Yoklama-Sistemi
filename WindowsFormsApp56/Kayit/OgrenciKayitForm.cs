@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using Emgu.CV;
 using Emgu.CV.CvEnum;
@@ -37,6 +38,7 @@ namespace WindowsFormsApp56
         private readonly ProgressBar progressBar = new ProgressBar();
         private readonly Label lblDurum = new Label();
         private readonly Timer timer = new Timer();
+        private readonly DersSecimPaneli dersPaneli = new DersSecimPaneli();
 
         private readonly BusinessRecognition _tanima;
         private readonly IOgrenciServisi _servis;
@@ -57,6 +59,7 @@ namespace WindowsFormsApp56
 
             ArayuzuKur();
             Load += OgrenciKayitForm_Load;
+            Load += async (s, e) => await dersPaneli.BaslatAsync(_servis, null);
             FormClosing += OgrenciKayitForm_FormClosing;
             timer.Interval = 40;
             timer.Tick += Timer_Tick;
@@ -65,7 +68,7 @@ namespace WindowsFormsApp56
         private void ArayuzuKur()
         {
             Text = "Öğrenci Kaydı";
-            ClientSize = new Size(964, 516);
+            ClientSize = new Size(1230, 516);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -124,10 +127,15 @@ namespace WindowsFormsApp56
             lblDurum.Location = new Point(670, 468);
             lblDurum.Size = new Size(280, 40);
 
+            // Öğrencinin gireceği dersler: kayıt tamamlanınca sunucuda bu derslere yazılır
+            dersPaneli.Baslik = "Gireceği dersler";
+            dersPaneli.Location = new Point(966, 12);
+            dersPaneli.Size = new Size(252, 492);
+
             Controls.AddRange(new Control[]
             {
                 pictureBox, lblOgrenciNo, txtOgrenciNo, lblAdSoyad, txtAdSoyad, txtRiza, lblSurum,
-                chkRiza, btnBaslat, btnIptal, progressBar, lblDurum
+                chkRiza, btnBaslat, btnIptal, progressBar, lblDurum, dersPaneli
             });
         }
 
@@ -322,8 +330,16 @@ namespace WindowsFormsApp56
             Cursor = Cursors.Default;
 
             _tamamlandi = true;
+            // Kayıttan sonra kuyruğa girer: sunucuda önce öğrenci oluşur, sonra derslere yazılır
+            var dersler = dersPaneli.YeniSecilenler;
+            if (dersler.Count > 0 && _servis is SunuculuOgrenciServisi sunuculu)
+                sunuculu.DerslereEkle(_ogrenciNo, dersler);
+
             MessageBox.Show(this,
-                "Kayıt tamamlandı: " + _adSoyad + " (" + _ogrenciNo + "), " + _kaydedilenler.Count + " yüz",
+                "Kayıt tamamlandı: " + _adSoyad + " (" + _ogrenciNo + "), " + _kaydedilenler.Count + " yüz" +
+                (dersler.Count > 0
+                    ? "\nDersler: " + string.Join(", ", dersler.Select(d => d.Kod))
+                    : "\nDers seçilmedi; öğrenci listesinden ya da öğretmen panelinden derse eklenebilir."),
                 "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
             DialogResult = DialogResult.OK;
             Close();

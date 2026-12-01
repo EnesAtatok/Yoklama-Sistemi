@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Emgu.CV;
+using Yoklama.Ortak;
 
 namespace WindowsFormsApp56
 {
@@ -21,6 +23,19 @@ namespace WindowsFormsApp56
         private readonly Label lblStatus = new Label();
         private readonly Timer timer = new Timer();
 
+        // Yoklama (sunucu)
+        private readonly ComboBox cmbOturum = new ComboBox();
+        private readonly Button btnOturumYenile = new Button();
+        private readonly CheckBox chkYoklamaGonder = new CheckBox();
+        private readonly Label lblSunucu = new Label();
+        private readonly ListBox lstGonderimler = new ListBox();
+        private readonly Timer gonderimTimer = new Timer();
+        private YoklamaIstemcisi _istemci;
+        private YoklamaGonderici _gonderici;
+        private GidenKutusu _kutu;
+        private bool _anahtarUyarisiGosterildi;
+        private bool _beklemeYazildi;
+
         private VideoCapture _capture;
         private BusinessRecognition _recognition;
         private Mat _lastFace;
@@ -34,12 +49,14 @@ namespace WindowsFormsApp56
             FormClosing += Form1_FormClosing;
             timer.Interval = 40;
             timer.Tick += Timer_Tick;
+            gonderimTimer.Interval = 1000;
+            gonderimTimer.Tick += GonderimTimer_Tick;
         }
 
         private void BuildUi()
         {
             Text = "Yüz Tanıma";
-            ClientSize = new Size(900, 520);
+            ClientSize = new Size(1150, 520);
             StartPosition = FormStartPosition.CenterScreen;
 
             pictureBox.Location = new Point(12, 12);
@@ -100,8 +117,182 @@ namespace WindowsFormsApp56
             Controls.AddRange(new Control[]
             {
                 pictureBox, lblName, txtName, btnCamera, btnSave, btnTrain, chkRecognize,
-                btnOgrenciKaydi, chkTestModu, lblEsik, numEsik, lblStatus
+                btnOgrenciKaydi, chkTestModu, lblEsik, numEsik, lblStatus, YoklamaBolumunuOlustur()
             });
+        }
+
+        private GroupBox YoklamaBolumunuOlustur()
+        {
+            var grp = new GroupBox { Text = "Yoklama (sunucu)", Location = new Point(895, 8), Size = new Size(243, 500) };
+
+            var lblOturum = new Label { Text = "Açık oturum:", Location = new Point(10, 22), AutoSize = true };
+            cmbOturum.Location = new Point(10, 42);
+            cmbOturum.Width = 222;
+            cmbOturum.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbOturum.DropDownWidth = 380; // ders adları kutudan uzun
+            cmbOturum.SelectedIndexChanged += (s, e) => SeciliOturumuUygula();
+
+            btnOturumYenile.Text = "Oturumları Yenile";
+            btnOturumYenile.Location = new Point(10, 72);
+            btnOturumYenile.Size = new Size(222, 30);
+            btnOturumYenile.Click += async (s, e) => await OturumlariYenileAsync();
+
+            chkYoklamaGonder.Text = "Tanınanları yoklamaya gönder";
+            chkYoklamaGonder.Location = new Point(10, 112);
+            chkYoklamaGonder.AutoSize = true;
+            chkYoklamaGonder.CheckedChanged += (s, e) =>
+            {
+                if (chkYoklamaGonder.Checked) chkRecognize.Checked = true; // tanıma kapalıyken gönderecek bir şey olmaz
+                SeciliOturumuUygula();
+            };
+
+            lblSunucu.Location = new Point(10, 140);
+            lblSunucu.Size = new Size(222, 48);
+
+            var lblGonderim = new Label { Text = "Gönderimler (en yeni üstte):", Location = new Point(10, 192), AutoSize = true };
+            lstGonderimler.Location = new Point(10, 212);
+            lstGonderimler.Size = new Size(222, 278);
+            lstGonderimler.HorizontalScrollbar = true;
+
+            grp.Controls.AddRange(new Control[]
+            {
+                lblOturum, cmbOturum, btnOturumYenile, chkYoklamaGonder, lblSunucu, lblGonderim, lstGonderimler
+            });
+            return grp;
+        }
+
+        /// <summary>Açık oturumları sunucudan alır; önceki seçim hâlâ açıksa korunur.</summary>
+        private async Task OturumlariYenileAsync()
+        {
+            if (_istemci == null) return;
+            btnOturumYenile.Enabled = false;
+            lblSunucu.Text = "Oturumlar alınıyor...";
+            try
+            {
+                var oturumlar = await _istemci.AktifOturumlariGetirAsync();
+                int? onceki = (cmbOturum.SelectedItem as OturumSecenegi)?.Oturum.Id;
+
+                cmbOturum.BeginUpdate();
+                cmbOturum.Items.Clear();
+                foreach (var o in oturumlar) cmbOturum.Items.Add(new OturumSecenegi(o));
+                cmbOturum.EndUpdate();
+
+                int secilecek = -1;
+                for (int i = 0; i < cmbOturum.Items.Count; i++)
+                    if (((OturumSecenegi)cmbOturum.Items[i]).Oturum.Id == onceki) secilecek = i;
+                if (secilecek < 0 && cmbOturum.Items.Count == 1) secilecek = 0; // tek açık oturum varsa onu seç
+                cmbOturum.SelectedIndex = secilecek;
+
+                SeciliOturumuUygula();
+                if (oturumlar.Count == 0)
+                    lblSunucu.Text = "Açık oturum yok. Panelden oturum başlatıp 'Oturumları Yenile'ye basın.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                lblSunucu.Text = ex.Message;
+            }
+            finally
+            {
+                btnOturumYenile.Enabled = true;
+            }
+        }
+
+        private void SeciliOturumuUygula()
+        {
+            if (_gonderici == null) return;
+            var secili = cmbOturum.SelectedItem as OturumSecenegi;
+            _gonderici.OturumSec(chkYoklamaGonder.Checked ? secili?.Oturum.Id : null);
+
+            if (secili == null)
+                lblSunucu.Text = cmbOturum.Items.Count == 0 ? lblSunucu.Text : "Bir oturum seçin.";
+            else if (!chkYoklamaGonder.Checked)
+                lblSunucu.Text = "Göndermek için kutuyu işaretleyin.";
+            else
+                lblSunucu.Text = secili + "\noturumuna gönderiliyor.";
+        }
+
+        private async void GonderimTimer_Tick(object sender, EventArgs e)
+        {
+            if (_kutu == null || _istemci == null) return;
+            var olaylar = await _kutu.IsleAsync(_istemci);
+            foreach (var olay in olaylar) GonderimiGoster(olay);
+        }
+
+        private void GonderimiGoster(GonderimOlayi olay)
+        {
+            var y = olay.Yanit;
+            var isim = olay.Is;
+            string no = isim.OgrenciNo;
+            string kim = y.Kayit?.AdSoyad ?? y.Ogrenci?.AdSoyad ?? isim.Ogrenci?.AdSoyad ??
+                         (_adlar.TryGetValue(no, out var ad) ? ad : no);
+
+            bool bekliyor = y.Durum == GonderimDurumu.Gecici || y.Durum == GonderimDurumu.AnahtarHatali;
+            if (bekliyor)
+            {
+                // Sunucu kapalıyken her saniye aynı satır eklenmesin: bir kez yaz, durumu etikette göster
+                lblSunucu.Text = (y.Durum == GonderimDurumu.AnahtarHatali ? "Cihaz anahtarı geçersiz." : y.Mesaj) +
+                                 "\nKuyrukta bekleyen: " + _kutu.Sayi + " (tekrar denenecek)";
+                if (_beklemeYazildi) return;
+                _beklemeYazildi = true;
+                if (y.Durum == GonderimDurumu.AnahtarHatali && !_anahtarUyarisiGosterildi)
+                {
+                    _anahtarUyarisiGosterildi = true;
+                    MessageBox.Show("Sunucu cihaz anahtarını kabul etmedi. " + SunucuAyarlari.DosyaAdi +
+                                    " dosyasındaki \"cihazAnahtari\" değerini kontrol edin. Kayıtlar kuyrukta bekliyor.",
+                        "Sunucuya gönderilemedi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                SatirEkle("… " + (y.Durum == GonderimDurumu.AnahtarHatali ? "Cihaz anahtarı geçersiz" : y.Mesaj) +
+                          " Bekleyen işler saklandı.");
+                return;
+            }
+
+            if (_beklemeYazildi)
+            {
+                _beklemeYazildi = false;
+                SeciliOturumuUygula(); // etiketteki bekleme mesajını kaldır
+            }
+
+            bool yeni = y.Durum == GonderimDurumu.Kaydedildi;
+            bool zaten = y.Durum == GonderimDurumu.ZatenVardi;
+            string satir;
+            switch (isim.Tur)
+            {
+                case IsTuru.Yoklama:
+                    satir = yeni ? "✓ " + kim + " geldi"
+                          : zaten ? "= " + kim + " zaten kayıtlı"
+                          : "✗ " + kim + ": " + y.Mesaj;
+                    break;
+                case IsTuru.OgrenciKaydet:
+                    if (zaten) return; // açılıştaki eşitleme: sunucuda zaten var, gösterecek bir şey yok
+                    satir = yeni ? "+ " + kim + " sunucuya kaydedildi"
+                          : "✗ " + kim + " sunucuya kaydedilemedi: " + y.Mesaj;
+                    break;
+                case IsTuru.DerseEkle:
+                    satir = yeni || zaten ? "+ " + kim + " → " + isim.DersKod + " dersine eklendi"
+                          : "✗ " + kim + " " + isim.DersKod + " dersine eklenemedi: " + y.Mesaj;
+                    break;
+                default: // OgrenciSil
+                    satir = yeni || zaten ? "− " + no + " sunucudan silindi"
+                          : "✗ " + no + " sunucudan silinemedi: " + y.Mesaj;
+                    break;
+            }
+            SatirEkle(satir);
+        }
+
+        private void SatirEkle(string satir)
+        {
+            lstGonderimler.Items.Insert(0, DateTime.Now.ToString("HH:mm:ss") + " " + satir);
+            while (lstGonderimler.Items.Count > 200) lstGonderimler.Items.RemoveAt(lstGonderimler.Items.Count - 1);
+        }
+
+        /// <summary>Açık oturum listesindeki bir satır.</summary>
+        private sealed class OturumSecenegi
+        {
+            public OturumSecenegi(AktifOturumDto oturum) { Oturum = oturum; }
+            public AktifOturumDto Oturum { get; }
+            public override string ToString() =>
+                Oturum.DersKod + " - " + Oturum.DersAd + " (#" + Oturum.Id + ", " +
+                Oturum.Baslangic.ToLocalTime().ToString("HH:mm") + ")";
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -114,9 +305,20 @@ namespace WindowsFormsApp56
                     Path.Combine(baseDir, "TrainedFaces"));
                 numEsik.Value = (decimal)Math.Max(1, Math.Min(300, _recognition.Classifier.Threshold));
 
-                _ogrenciServisi = new YerelOgrenciServisi(
-                    Path.Combine(_recognition.Classifier.FacesFolder, "ogrenciler.json"));
+                // Sunucuya gidecek işler (yoklama, öğrenci kaydı/silme) diskte sırayla bekler
+                _kutu = new GidenKutusu(_recognition.Classifier.FacesFolder);
+                if (_kutu.YuklemeUyarisi != null)
+                    MessageBox.Show(_kutu.YuklemeUyarisi, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+                var sunuculu = new SunuculuOgrenciServisi(
+                    new YerelOgrenciServisi(Path.Combine(_recognition.Classifier.FacesFolder, "ogrenciler.json")),
+                    _kutu);
+                _ogrenciServisi = sunuculu;
+                _gonderici = new YoklamaGonderici(_kutu);
+                sunuculu.OgrenciSilindi += no => _gonderici.OgrenciUnut(no);
                 AdlariYukle();
+                try { sunuculu.SunucuyaEsitle(); }
+                catch (InvalidOperationException) { } // kayıt dosyası bozuk: AdlariYukle zaten uyardı
                 // Ad, her karede dosyadan değil bellekteki listeden okunur
                 _recognition.AdCozucu = no => _adlar.TryGetValue(no, out var ad) ? ad : null;
 
@@ -127,7 +329,32 @@ namespace WindowsFormsApp56
                 MessageBox.Show(ex.Message, "Başlatma hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnCamera.Enabled = btnSave.Enabled = btnTrain.Enabled = btnOgrenciKaydi.Enabled = false;
                 chkTestModu.Enabled = numEsik.Enabled = false;
+                chkYoklamaGonder.Enabled = btnOturumYenile.Enabled = false;
+                return;
             }
+
+            SunucuyaBaglan();
+        }
+
+        /// <summary>
+        /// Sunucu ayarını okur ve açık oturumları ister. Sunucu kapalıysa tanıma yine çalışır,
+        /// işler kuyrukta bekler. Ayar hatalıysa da işler kuyrukta kalır (ayar düzeltilip program yeniden açılınca gider).
+        /// </summary>
+        private async void SunucuyaBaglan()
+        {
+            try
+            {
+                _istemci = new YoklamaIstemcisi(SunucuAyarlari.Yukle(AppDomain.CurrentDomain.BaseDirectory));
+                if (_ogrenciServisi is SunuculuOgrenciServisi sunuculu) sunuculu.Istemci = _istemci; // ders seçimi için
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is UriFormatException || ex is IOException)
+            {
+                lblSunucu.Text = "Sunucu ayarı hatalı: " + ex.Message;
+                chkYoklamaGonder.Enabled = btnOturumYenile.Enabled = false;
+                return;
+            }
+            gonderimTimer.Start();
+            await OturumlariYenileAsync();
         }
 
         private void BtnCamera_Click(object sender, EventArgs e)
@@ -187,6 +414,13 @@ namespace WindowsFormsApp56
 
                     _lastFace?.Dispose();
                     _lastFace = face;
+
+                    if (_gonderici != null && chkRecognize.Checked)
+                    {
+                        var simdi = DateTimeOffset.Now;
+                        foreach (var t in _recognition.SonTanimalar)
+                            _gonderici.Tanindi(t.EnYakinEtiket, t.Mesafe, simdi);
+                    }
 
                     var old = pictureBox.Image;
                     pictureBox.Image = frame.ToBitmap();
@@ -285,9 +519,12 @@ namespace WindowsFormsApp56
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // Gönderilmemiş işler diskte (GidenKutusu) kalır, bir sonraki açılışta gönderilir
             StopCamera();
+            gonderimTimer.Stop();
             _lastFace?.Dispose();
             _recognition?.Dispose();
+            _istemci?.Dispose();
         }
     }
 }
