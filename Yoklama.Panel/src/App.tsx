@@ -6,6 +6,7 @@ import { DerslerSayfasi } from './pages/DerslerSayfasi';
 import { GecmisOturumlarSayfasi } from './pages/GecmisOturumlarSayfasi';
 import { GirisSayfasi } from './pages/GirisSayfasi';
 import { OturumDetaySayfasi } from './pages/OturumDetaySayfasi';
+import { RaporlarSayfasi } from './pages/RaporlarSayfasi';
 
 function KorumaliYerlesim() {
   const { girisYapildiMi } = useAuth();
@@ -35,7 +36,8 @@ export function App() {
             <Route path="/oturumlar" element={<GecmisOturumlarSayfasi />} />
             <Route path="/oturumlar/:id/canli" element={<CanliOturumSayfasi />} />
             <Route path="/oturumlar/:id" element={<OturumDetaySayfasi />} />
-            {/* K4 entegrasyon noktası: Raporlar ve Excel dışa aktarma rotaları (/raporlar) buraya eklenecektir */}
+            {/* K4: raporlar */}
+            <Route path="/raporlar" element={<RaporlarSayfasi />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/dersler" replace />} />

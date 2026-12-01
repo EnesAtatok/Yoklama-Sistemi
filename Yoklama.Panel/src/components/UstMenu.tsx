@@ -37,7 +37,12 @@ export function UstMenu() {
           >
             Geçmiş Oturumlar
           </NavLink>
-          {/* K4: Rapor sayfaları eklendiğinde buraya /raporlar bağlantısı eklenebilir */}
+          <NavLink
+            to="/raporlar"
+            className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
+          >
+            Raporlar
+          </NavLink>
         </nav>
 
         <div className="kullanici-blok">
