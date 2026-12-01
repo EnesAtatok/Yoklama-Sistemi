@@ -1,0 +1,353 @@
+{
+    "openapi": "3.0.1",
+    "info": {
+        "title": "Yoklama API",
+        "description": "Y\u00fcz tan\u0131mal\u0131 yoklama sistemi sunucusu (K2). Panel u\u00e7lar\u0131 JWT, kamera u\u00e7lar\u0131 X-Cihaz-Anahtari ba\u015fl\u0131\u011f\u0131 ister. Zamanlar UTC, ISO 8601. Hatalar ProblemDetails + kod + mesaj.",
+        "version": "v1"
+    },
+    "paths": {
+        "/api/dersler": {
+            "get": {
+                "tags": [
+                    "Dersler"
+                ],
+                "summary": "Giri\u015f yapan \u00f6\u011fretmenin dersleri.",
+                "description": "Yetki: \u00f6\u011fretmen (JWT).",
+                "operationId": "DersleriGetir",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DersDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/dersler/{id}/ogrenciler": {
+            "get": {
+                "tags": [
+                    "Dersler"
+                ],
+                "summary": "Derse kay\u0131tl\u0131 \u00f6\u011frenciler (r\u0131za durumu dahil), \u00f6\u011frenci numaras\u0131na g\u00f6re s\u0131ral\u0131.",
+                "description": "Yetki: \u00f6\u011fretmen (JWT) veya kamera (cihaz anahtar\u0131).",
+                "operationId": "DersOgrencileriniGetir",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/OgrenciDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "CihazAnahtari": []
+                    }
+                ]
+            }
+        },
+        "/api/auth/giris": {
+            "post": {
+                "tags": [
+                    "Kimlik"
+                ],
+                "summary": "\u00d6\u011fretmen giri\u015fi; JWT d\u00f6ner.",
+                "operationId": "GirisYap",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GirisIstegi"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GirisYaniti"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "DersDto": {
+                "required": [
+                    "ad",
+                    "id",
+                    "kod",
+                    "ogretmenId"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "kod": {
+                        "type": "string"
+                    },
+                    "ad": {
+                        "type": "string"
+                    },
+                    "ogretmenId": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "GirisIstegi": {
+                "required": [
+                    "eposta",
+                    "sifre"
+                ],
+                "type": "object",
+                "properties": {
+                    "eposta": {
+                        "type": "string",
+                        "description": "E-posta (b\u00fcy\u00fck/k\u00fc\u00e7\u00fck harf fark etmez)."
+                    },
+                    "sifre": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "description": "\u00d6\u011fretmen giri\u015fi."
+            },
+            "GirisYaniti": {
+                "required": [
+                    "ogretmen",
+                    "sonGecerlilik",
+                    "token"
+                ],
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "description": "JWT. Panel u\u00e7lar\u0131nda \"Authorization: Bearer {token}\", hub'da access_token sorgu parametresi."
+                    },
+                    "sonGecerlilik": {
+                        "type": "string",
+                        "description": "Token'\u0131n ge\u00e7erlili\u011finin bitti\u011fi an (UTC).",
+                        "format": "date-time"
+                    },
+                    "ogretmen": {
+                        "$ref": "#/components/schemas/OgretmenDto"
+                    }
+                },
+                "additionalProperties": false,
+                "description": "Ba\u015far\u0131l\u0131 giri\u015f yan\u0131t\u0131."
+            },
+            "HttpValidationProblemDetails": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32",
+                        "nullable": true
+                    },
+                    "detail": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "instance": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "additionalProperties": {}
+            },
+            "OgrenciDto": {
+                "required": [
+                    "adSoyad",
+                    "id",
+                    "ogrenciNo",
+                    "rizaSurumu",
+                    "rizaTarihi"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Veritaban\u0131 kimli\u011fi.",
+                        "format": "int32"
+                    },
+                    "ogrenciNo": {
+                        "type": "string",
+                        "description": "\u00d6\u011frenci numaras\u0131 (bkz. Yoklama.Ortak.OgrenciNoKurali)."
+                    },
+                    "adSoyad": {
+                        "type": "string",
+                        "description": "Ad soyad."
+                    },
+                    "rizaTarihi": {
+                        "type": "string",
+                        "description": "A\u00e7\u0131k r\u0131za tarihi (UTC, ISO 8601). R\u0131za vermeyen \u00f6\u011frencide null.",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "rizaSurumu": {
+                        "type": "string",
+                        "description": "Onaylanan r\u0131za metninin s\u00fcr\u00fcm\u00fc (\u00f6r. \"v1\"). Bilinmiyorsa null.",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false,
+                "description": "\u00d6\u011frenci bilgisi ve KVKK a\u00e7\u0131k r\u0131za durumu."
+            },
+            "OgretmenDto": {
+                "required": [
+                    "adSoyad",
+                    "eposta",
+                    "id"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "adSoyad": {
+                        "type": "string"
+                    },
+                    "eposta": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "ProblemDetails": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "integer",
+                        "format": "int32",
+                        "nullable": true
+                    },
+                    "detail": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "instance": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": {}
+            }
+        },
+        "securitySchemes": {
+            "Bearer": {
+                "type": "http",
+                "description": "POST /api/auth/giris yan\u0131t\u0131ndaki token. Yaln\u0131zca token'\u0131 yap\u0131\u015ft\u0131r\u0131n, 'Bearer ' yazmay\u0131n.",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            },
+            "CihazAnahtari": {
+                "type": "apiKey",
+                "description": "Kamera cihaz anahtar\u0131.",
+                "name": "X-Cihaz-Anahtari",
+                "in": "header"
+            }
+        }
+    }
+}
