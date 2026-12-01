@@ -5,6 +5,7 @@ import { CanliOturumSayfasi } from './pages/CanliOturumSayfasi';
 import { DerslerSayfasi } from './pages/DerslerSayfasi';
 import { GecmisOturumlarSayfasi } from './pages/GecmisOturumlarSayfasi';
 import { GirisSayfasi } from './pages/GirisSayfasi';
+import { OgrenciRaporSayfasi } from './pages/OgrenciRaporSayfasi';
 import { OturumDetaySayfasi } from './pages/OturumDetaySayfasi';
 import { RaporlarSayfasi } from './pages/RaporlarSayfasi';
 
@@ -38,6 +39,7 @@ export function App() {
             <Route path="/oturumlar/:id" element={<OturumDetaySayfasi />} />
             {/* K4: raporlar */}
             <Route path="/raporlar" element={<RaporlarSayfasi />} />
+            <Route path="/raporlar/ders/:dersId/ogrenci/:ogrenciId" element={<OgrenciRaporSayfasi />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/dersler" replace />} />

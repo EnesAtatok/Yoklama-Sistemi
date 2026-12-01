@@ -15,7 +15,10 @@ export const SINIRA_YAKIN_YUZDE = 20;
 export type DevamsizlikDurumu = 'normal' | 'yakin' | 'asti';
 
 /** Devamsızlık oranı = devamsizlikSayisi / toplamOturum * 100. Kapalı oturum yoksa 'normal'. */
-export function devamsizlikDurumu(ogrenci: DersRaporOgrenci, toplamOturum: number): DevamsizlikDurumu {
+export function devamsizlikDurumu(
+  ogrenci: Pick<DersRaporOgrenci, 'devamsizlikSayisi'>,
+  toplamOturum: number
+): DevamsizlikDurumu {
   if (toplamOturum <= 0) return 'normal';
   const oran = (ogrenci.devamsizlikSayisi / toplamOturum) * 100;
   if (oran > DEVAMSIZLIK_SINIRI_YUZDE) return 'asti';

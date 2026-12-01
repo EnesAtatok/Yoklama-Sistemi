@@ -5,10 +5,17 @@
  * - API modu: GET /api/raporlar/ders/{id} ve GET /api/raporlar/ders/{id}/excel (K2).
  * - Sahte mod: rapor, mock veritabanından RaporServisi.cs ile aynı kurallarla hesaplanır; dışa aktarma CSV'dir.
  */
-import { apiIstek, apiYanitAl, mockDbOku, type VeriKaynagiModu } from './istemci';
-import { dersRaporuEsle } from './raporEsleyici';
-import type { DersRaporOgrenci, DersRaporu } from './raporTipleri';
+import { apiIstek, apiYanitAl, mockDbOku, panelServisi, type VeriKaynagiModu } from './istemci';
+import { dersRaporuEsle, oturumOgrenciKayitlariEsle, type OturumOgrenciKaydi } from './raporEsleyici';
+import type {
+  DersRaporOgrenci,
+  DersRaporu,
+  OgrenciDevamDetayi,
+  OgrenciOturumSatiri,
+} from './raporTipleri';
+import type { Oturum } from './swagger-types';
 import { dosyaAdiCoz, yedekRaporDosyaAdi } from '../utils/dosya';
+import { kisaTarihBicimle, saatDakikaBicimle } from '../utils/tarih';
 
 type MockVeritabani = ReturnType<typeof mockDbOku>;
 
@@ -133,6 +140,78 @@ async function apiDosyaIstek(
   };
 }
 
+/**
+ * Öğrencinin bir oturumdaki kaydı.
+ * - API modu: GET /api/oturumlar/{id}/yoklama ham yanıtından. K3'ün oturumDetayiGetir'i burada kullanılmaz:
+ *   `geldi: false` satırlarını ve düzeltme alanlarını (duzeltenOgretmenId, duzeltmeZamani) atıyor, ayrıca her
+ *   oturum için dersleri, oturumları ve öğrencileri yeniden çekiyor.
+ * - Sahte mod: K3'ün oturumDetayiGetir'i. Sahte veritabanı düzeltme bilgisini tutmaz ("gelmedi" düzeltmesi
+ *   kaydı siler), bu yüzden düzeltme alanları null'dır.
+ * Öğrenci oturum listesinde yoksa (beklenmez) kayıt yok sayılır.
+ */
+async function oturumKaydiGetir(
+  oturumId: number,
+  ogrenciId: number,
+  ogretmenId: number,
+  mod: VeriKaynagiModu,
+  token: string | null
+): Promise<OturumOgrenciKaydi | null> {
+  if (mod === 'mock') {
+    const detay = await panelServisi.oturumDetayiGetir(oturumId, ogretmenId, mod, token);
+    const satir = detay.ogrenciler.find((o) => o.ogrenciId === ogrenciId);
+    if (!satir) return null;
+    return {
+      ogrenciId,
+      geldi: satir.geldi,
+      zaman: satir.zaman,
+      kaynak: satir.kaynak,
+      duzeltenOgretmenId: null,
+      duzeltmeZamani: null,
+    };
+  }
+
+  const ham = await apiIstek<Record<string, unknown>>(`/api/oturumlar/${oturumId}/yoklama`, token);
+  return oturumOgrenciKayitlariEsle(ham ?? {}).find((k) => k.ogrenciId === ogrenciId) ?? null;
+}
+
+/**
+ * "Gelmedi olarak düzeltildi: Siz, 01.12.2026 15:27". API yalnızca düzelten öğretmenin id'sini verir;
+ * öğretmen yalnızca kendi dersinin oturumunu düzeltebildiği için bu pratikte giriş yapan öğretmendir.
+ */
+function duzeltmeNotuOlustur(kayit: OturumOgrenciKaydi, ogretmenId: number): string | null {
+  if (kayit.duzeltenOgretmenId === null && kayit.duzeltmeZamani === null) return null;
+  const kim =
+    kayit.duzeltenOgretmenId === null
+      ? 'bilinmeyen öğretmen'
+      : kayit.duzeltenOgretmenId === ogretmenId
+        ? 'Siz'
+        : `Öğretmen #${kayit.duzeltenOgretmenId}`;
+  const ne = kayit.duzeltmeZamani
+    ? `${kisaTarihBicimle(kayit.duzeltmeZamani)} ${saatDakikaBicimle(kayit.duzeltmeZamani)}`
+    : 'zamanı bilinmiyor';
+  return `${kayit.geldi ? 'Geldi' : 'Gelmedi'} olarak düzeltildi: ${kim}, ${ne}`;
+}
+
+function oturumSatiriOlustur(
+  oturum: Oturum,
+  kayit: OturumOgrenciKaydi | null,
+  ogretmenId: number
+): OgrenciOturumSatiri {
+  const geldi = kayit?.geldi ?? false;
+  const duzeltmeNotu = kayit ? duzeltmeNotuOlustur(kayit, ogretmenId) : null;
+  return {
+    oturumId: oturum.id,
+    baslangic: oturum.baslangic,
+    bitis: oturum.bitis,
+    durum: oturum.durum === 'acik' ? 'devam-ediyor' : geldi ? 'geldi' : 'gelmedi',
+    // "Gelmedi" düzeltmesinde kayıt ilk tanınma zamanını korur; geliş zamanı olarak gösterilmez.
+    gelisZamani: geldi ? (kayit?.zaman ?? null) : null,
+    kaynak: geldi ? (kayit?.kaynak ?? null) : null,
+    duzeltildiMi: duzeltmeNotu !== null,
+    duzeltmeNotu,
+  };
+}
+
 export const raporServisi = {
   /** Dersin devam özeti. API: GET /api/raporlar/ders/{id}; sahte mod: aynı kurallarla yerel hesap. */
   async dersRaporuGetir(
@@ -176,6 +255,58 @@ export const raporServisi = {
     return {
       blob,
       dosyaAdi: dosyaAdiCoz(contentDisposition) ?? yedekRaporDosyaAdi(dersKod, 'xlsx'),
+    };
+  },
+
+  /**
+   * Bir öğrencinin bir dersteki oturum oturum devam durumu. K2'de öğrenci bazında uç olmadığı için K3'ün
+   * panelServisi fonksiyonlarıyla (dersler, dersin öğrencileri, oturumlar) ve oturum yoklamalarından türetilir.
+   * Sayılar ders raporuyla aynı kuraldadır: yalnızca kapalı oturumlar; kaydı olan ve "geldi" olan oturum katılımdır.
+   */
+  async ogrenciDevamDetayiGetir(
+    dersId: number,
+    ogrenciId: number,
+    ogretmenId: number,
+    mod: VeriKaynagiModu,
+    token: string | null
+  ): Promise<OgrenciDevamDetayi> {
+    const [dersler, ogrenciler, oturumlar] = await Promise.all([
+      panelServisi.dersleriGetir(ogretmenId, mod, token),
+      // Ders öğretmene ait değilse API 404 verir; aşağıdaki ders kontrolü aynı mesajı üretir.
+      panelServisi.dersOgrencileriniGetir(dersId, mod, token).catch(() => []),
+      panelServisi.oturumlariListele(ogretmenId, mod, token, dersId),
+    ]);
+
+    const ders = dersler.find((d) => d.id === dersId);
+    if (!ders) {
+      throw new Error('Ders bulunamadı.');
+    }
+    const ogrenci = ogrenciler.find((o) => o.id === ogrenciId);
+    if (!ogrenci) {
+      throw new Error('Öğrenci bulunamadı ya da bu derse kayıtlı değil.');
+    }
+
+    const dersinOturumlari = oturumlar
+      .filter((o) => o.dersId === dersId)
+      .sort((a, b) => Date.parse(b.baslangic) - Date.parse(a.baslangic) || b.id - a.id);
+
+    const kayitlar = await Promise.all(
+      dersinOturumlari.map((o) => oturumKaydiGetir(o.id, ogrenciId, ogretmenId, mod, token))
+    );
+    const satirlar = dersinOturumlari.map((o, i) => oturumSatiriOlustur(o, kayitlar[i], ogretmenId));
+
+    const kapalilar = satirlar.filter((s) => s.durum !== 'devam-ediyor');
+    const toplam = kapalilar.length;
+    const katildi = kapalilar.filter((s) => s.durum === 'geldi').length;
+
+    return {
+      ders: { id: ders.id, kod: ders.kod, ad: ders.ad },
+      ogrenci: { id: ogrenci.id, ogrenciNo: ogrenci.ogrenciNo, adSoyad: ogrenci.adSoyad },
+      oturumlar: satirlar,
+      katildigiOturumSayisi: katildi,
+      devamsizlikSayisi: toplam - katildi,
+      toplamOturumSayisi: toplam,
+      katilimYuzdesi: toplam === 0 ? 0 : yuvarlaCift((katildi * 100.0) / toplam, 1),
     };
   },
 };

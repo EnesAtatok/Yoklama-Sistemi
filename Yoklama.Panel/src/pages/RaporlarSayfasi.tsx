@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { panelServisi } from '../api/istemci';
 import { raporServisi } from '../api/raporIstemci';
 import type { DersRaporOgrenci, DersRaporu } from '../api/raporTipleri';
 import type { Ders } from '../api/swagger-types';
+import { DevamsizlikRozeti } from '../components/DevamsizlikRozeti';
 import { useAuth } from '../context/AuthContext';
 import { blobIndir } from '../utils/dosya';
 import {
@@ -283,7 +284,14 @@ export function RaporlarSayfasi() {
                 {siraliSatirlar.map((s) => (
                   <tr key={s.ogrenciId}>
                     <td className="mono">{s.ogrenciNo}</td>
-                    <td>{s.adSoyad}</td>
+                    <td>
+                      <Link
+                        to={`/raporlar/ders/${rapor.dersId}/ogrenci/${s.ogrenciId}`}
+                        className="tablo-link"
+                      >
+                        {s.adSoyad}
+                      </Link>
+                    </td>
                     <td>
                       {s.katildigiOturumSayisi} / {rapor.toplamOturumSayisi}
                     </td>
@@ -302,8 +310,7 @@ export function RaporlarSayfasi() {
                       </div>
                     </td>
                     <td>
-                      {s.durum === 'asti' && <span className="rozet rozet-kirmizi">Sınırı aştı</span>}
-                      {s.durum === 'yakin' && <span className="rozet rozet-uyari">Sınıra yakın</span>}
+                      <DevamsizlikRozeti durum={s.durum} />
                     </td>
                   </tr>
                 ))}

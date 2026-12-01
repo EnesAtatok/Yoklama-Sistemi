@@ -51,3 +51,34 @@
   min-width: 0.7rem;
   font-size: 0.65rem;
 }
+
+/* Tablodaki öğrenci adı: detay sayfasına bağlantı */
+.tablo-link {
+  color: var(--metin-ana);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tablo-link:hover,
+.tablo-link:focus-visible {
+  color: var(--vurgu);
+  text-decoration: underline;
+}
+
+/* Öğrenci detayı: açık (devam eden) oturum satırı sayılmaz, soluk görünür */
+.satir-sayilmaz td {
+  color: var(--metin-soluk);
+  background: #fafbfc;
+}
+
+.satir-sayilmaz .rozet {
+  opacity: 0.75;
+}
+
+/* Öğrenci detayı başlığındaki öğrenci no ve ders */
+.ogrenci-rapor-alt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
