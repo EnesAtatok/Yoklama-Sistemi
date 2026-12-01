@@ -28,12 +28,40 @@ dotnet run
 
 Kaydedilen yüzler, programın çalıştığı klasördeki `TrainedFaces` klasörüne `Isim_1.png`, `Isim_2.png` ... şeklinde kaydedilir. Program her açıldığında bu resimlerle tekrar eğitilir.
 
+### Öğrenci kaydı
+
+1. **Öğrenci Kaydı**'na bas.
+2. Öğrenci numarasını (5-12 haneli rakam) ve ad soyadı yaz.
+3. Rıza metnini oku ve **Okudum, onaylıyorum** kutusunu işaretle.
+4. **Kaydı Başlat**'a bas. Ekrandaki yönlendirmeye göre başını hafifçe çevir; 15 kare otomatik alınır.
+
+Kayıt sırasında çıkabilecek uyarılar:
+
+- **Kadrajda tek kişi olmalı**: Kamerada hiç yüz yok ya da birden fazla yüz var.
+- **Biraz yaklaşın**: Yüz kaydedilemeyecek kadar küçük görünüyor.
+- **Görüntü bulanık, sabit durun**: Görüntü net değil, kıpırdamadan bekle.
+
+**İptal**'e basılırsa ya da pencere kapatılırsa o ana kadar alınan kareler silinir, kayıt oluşmaz.
+
+Kaydedilen yüzlerin dosya adı öğrenci numarasıdır (ör. `1231602057_1.png`). Öğrenci bilgileri ve rıza kaydı `TrainedFaces/ogrenciler.json` dosyasında tutulur.
+
 ## Ayar
 
 Tanıma hassasiyeti `Classifier_Train.cs` dosyasındaki `Threshold` değeriyle ayarlanır (varsayılan `80`):
 
 - Yabancılar tanıdık biri olarak görünüyorsa değeri **düşür**.
 - Tanıdık kişiler "Bilinmiyor" çıkıyorsa değeri **yükselt**.
+
+Öğrenci kaydı `Kayit/OgrenciKayitForm.cs` dosyasındaki sabitlerle ayarlanır:
+
+| Sabit | Varsayılan | Anlamı |
+|---|---|---|
+| `HedefKareSayisi` | `15` | Bir öğrenci için alınan yüz karesi sayısı |
+| `MinYuzBoyutu` | `120` | Kaydedilecek yüzün en küçük genişliği ve yüksekliği (piksel) |
+| `KareAraligiMs` | `300` | İki kare arasındaki en kısa süre (ms) |
+| `BulaniklikEsigi` | `60.0` | Bu değerin altındaki kareler bulanık sayılır |
+
+Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşür**, sallanan görüntüler kaydediliyorsa **yükselt**.
 
 ## Proje yapısı
 
@@ -43,3 +71,14 @@ Tanıma hassasiyeti `Classifier_Train.cs` dosyasındaki `Threshold` değeriyle a
 | `BusinessRecognition.cs` | Karede yüz bulma ve isim çizme |
 | `Classifier_Train.cs` | Yüz kaydetme, LBPH eğitimi ve tanıma |
 | `haarcascade_frontalface_default.xml` | OpenCV yüz bulma modeli |
+| `Kayit/OgrenciKayitForm.cs` | Öğrenci kayıt ekranı: bilgi ve rıza alma, yüz yakalama |
+| `Kayit/OgrenciKayitIstegi.cs` | Öğrenci bilgileri ve rıza durumu |
+| `Kayit/IOgrenciServisi.cs` | Öğrenci kayıtlarına erişim arayüzü |
+| `Kayit/YerelOgrenciServisi.cs` | Öğrenci kayıtlarını `ogrenciler.json` dosyasında tutar |
+| `Kayit/RizaMetni.cs` | KVKK açık rıza metni ve sürümü |
+
+## Bilinen eksikler
+
+- Tanıma ekranı isim yerine öğrenci numarasını gösteriyor. Numarayı isme çevirme işi tanıma tarafında (K1) yapılacak; `IOgrenciServisi.AdSoyadGetir` bu iş için hazır.
+- Öğrenci silme ve rızayı geri alma henüz yok (Aşama 3).
+- Kayıtlar şimdilik yerel. Aşama 2'de `IOgrenciServisi`'nin API'ye bağlanan sürümü yazılacak.
