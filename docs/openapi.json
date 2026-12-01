@@ -226,7 +226,7 @@
         "tags": [
           "Kimlik"
         ],
-        "summary": "Öğretmen girişi; JWT döner.",
+        "summary": "Öğretmen girişi; JWT döner. IP başına hız sınırı var (varsayılan dakikada 10 deneme), aşılınca 429.",
         "operationId": "GirisYap",
         "requestBody": {
           "content": {
@@ -266,6 +266,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1446,6 +1456,26 @@
         },
         "additionalProperties": false,
         "description": "Oturum başlatma."
+      },
+      "OturumBittiOlayi": {
+        "required": [
+          "bitis",
+          "oturumId"
+        ],
+        "type": "object",
+        "properties": {
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bitis": {
+            "type": "string",
+            "description": "Oturumun kapandığı an (UTC).",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "SignalR \"OturumBitti\" olay yükü: oturum kapandı. Panel canlı ekranı kapatır ya da salt okunur yapar."
       },
       "OturumDto": {
         "required": [

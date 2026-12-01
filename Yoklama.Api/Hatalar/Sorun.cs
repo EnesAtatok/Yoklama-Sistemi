@@ -24,6 +24,7 @@ public static class SorunKodlari
     public const string RizaYok = "RIZA_YOK";
     public const string ZamanGecersiz = "ZAMAN_GECERSIZ";
     public const string KuralIhlali = "KURAL_IHLALI";
+    public const string CokFazlaDeneme = "COK_FAZLA_DENEME";
     public const string SunucuHatasi = "SUNUCU_HATASI";
 }
 
@@ -38,6 +39,8 @@ public static class Sorun
             detail: mesaj,
             statusCode: durum,
             title: Baslik(durum),
+            // .NET 8'in hazır listesinde 429 yok; diğer hatalar gibi bir "type" adresi taşısın.
+            type: durum == StatusCodes.Status429TooManyRequests ? "https://tools.ietf.org/html/rfc6585#section-4" : null,
             extensions: new Dictionary<string, object?> { ["kod"] = kod, ["mesaj"] = mesaj });
 
     public static ValidationProblem Dogrulama(IDictionary<string, string[]> hatalar)
@@ -76,6 +79,7 @@ public static class Sorun
         409 => "Çakışma",
         415 => "Desteklenmeyen içerik türü",
         422 => "İşlem kurallara aykırı",
+        429 => "Çok fazla istek",
         >= 500 => "Sunucu hatası",
         _ => "İstek işlenemedi"
     };
@@ -88,6 +92,7 @@ public static class Sorun
         404 => SorunKodlari.Bulunamadi,
         409 => SorunKodlari.Cakisma,
         422 => SorunKodlari.KuralIhlali,
+        429 => SorunKodlari.CokFazlaDeneme,
         >= 500 => SorunKodlari.SunucuHatasi,
         _ => SorunKodlari.GecersizIstek
     };

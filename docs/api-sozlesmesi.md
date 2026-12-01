@@ -3,6 +3,9 @@
 Sunucu: `Yoklama.Api` (K2). İstemciler: kamera uygulaması (K1, K4) ve öğretmen paneli (K3, K4).
 Makinenin okuyacağı şema: [`docs/openapi.json`](openapi.json) (`./Yoklama.Api/openapi-uret.sh` ile üretilir).
 Bu belgedeki bütün örnekler, geliştirme sunucusunun örnek veriyle verdiği gerçek yanıtlardır (token'lar kısaltıldı).
+Örnekler **temiz veritabanında** şu sırayla alındı: giriş → BLM301'de oturum 13 açılır → öğrenci 1231600001 kamerayla
+gelir → öğretmen onu "gelmedi" olarak düzeltir → rapor → oturum 13 bitirilir → oturum listesi → yeni öğrenci kaydı.
+Aynı sırayla denendiğinde id'ler, sayılar, kodlar ve mesajlar aynı çıkar; zamanlar ve `traceId` her çalıştırmada farklıdır.
 
 İçindekiler: [Hızlı başlangıç](#hızlı-başlangıç) · [Genel kurallar](#genel-kurallar) · [Hata kodları](#hata-kodları) ·
 [Kimlik](#kimlik) · [Dersler](#dersler) · [Oturumlar](#oturumlar) · [Yoklama (kamera)](#yoklama-kamera) ·
@@ -47,6 +50,8 @@ curl -s -X POST http://localhost:5000/api/yoklama \
 ```
 
 Swagger arayüzü: <http://localhost:5000/swagger>. "Authorize" ile token ya da cihaz anahtarı girilip uçlar denenebilir.
+Swagger yalnızca Development'ta varsayılan olarak açıktır; yayında `Swagger__Acik=true` ile açılır.
+Şema dosyası için sunucu gerekmez: `./Yoklama.Api/openapi-uret.sh`.
 
 ---
 
@@ -111,6 +116,7 @@ Bütün hatalar `application/problem+json` (RFC 9457 ProblemDetails) ve üç ek 
 | 409 | `ACIK_OTURUM_VAR` | Derste zaten açık oturum var |
 | 409 | `OGRENCI_NO_KULLANIMDA` | Numara başka bir ad soyadla kayıtlı |
 | 409 | `CAKISMA` | Beklenmeyen eşzamanlı değişiklik (tekrar deneyin) |
+| 429 | `COK_FAZLA_DENEME` | Aynı IP'den çok fazla giriş denemesi (`POST /api/auth/giris`); `Retry-After` başlığı kaç saniye bekleneceğini söyler |
 | 422 | `OTURUM_KAPALI` | Oturum kapalı ve yoklama zamanı oturum aralığının dışında |
 | 422 | `DERSE_KAYITLI_DEGIL` | Öğrenci bu derse kayıtlı değil |
 | 422 | `RIZA_YOK` | Öğrencinin açık rızası yok (kamera kaydı) |
@@ -136,7 +142,20 @@ Yanıt `200`:
   "ogretmen": { "id": 1, "adSoyad": "Selin Karaca", "eposta": "selin.karaca@ornek.edu.tr" }
 }
 ```
-E-posta büyük/küçük harf duyarsızdır. Hatalar: `400 GECERSIZ_ISTEK`, `401 GIRIS_HATALI`.
+E-posta büyük/küçük harf duyarsızdır. Hatalar: `400 GECERSIZ_ISTEK`, `401 GIRIS_HATALI`, `429 COK_FAZLA_DENEME`.
+
+**Hız sınırı:** IP başına pencere içinde sınırlı deneme (varsayılan dakikada 10; başarılı girişler de sayılır).
+Aşılınca pencere bitene kadar bütün denemeler, doğru şifreyle olsa da, reddedilir:
+```
+HTTP/1.1 429 Too Many Requests
+Retry-After: 60
+```
+```json
+{ "type": "https://tools.ietf.org/html/rfc6585#section-4", "title": "Çok fazla istek", "status": 429,
+  "detail": "Çok fazla giriş denemesi. 60 saniye sonra tekrar deneyin.", "kod": "COK_FAZLA_DENEME",
+  "mesaj": "Çok fazla giriş denemesi. 60 saniye sonra tekrar deneyin.", "traceId": "0HNQFNK69HQ1R:00000001" }
+```
+Sınır yalnızca bu uçtadır; giriş yapılmış isteklere uygulanmaz. Ayar: `HizSiniri:Giris:IzinSayisi`, `HizSiniri:Giris:PencereSaniye`.
 
 ---
 
@@ -190,6 +209,7 @@ Hatalar: `404 DERS_BULUNAMADI`, `409 ACIK_OTURUM_VAR` (mesajda açık oturumun n
 
 ### `POST /api/oturumlar/{id}/bitir`
 **Kim:** panel · **Yetki:** JWT. Yanıt `200` `OturumDto` (`durum: "kapali"`, `bitis` dolu). Zaten kapalıysa olduğu gibi döner.
+Oturumu gerçekten kapatan istek gruba `OturumBitti` gönderir; zaten kapalı oturum için (ya da eşzamanlı ikinci istekte) gönderilmez.
 Hatalar: `404 OTURUM_BULUNAMADI`.
 
 ### `GET /api/oturumlar?dersId={dersId}`
@@ -349,13 +369,15 @@ Katılım = `geldi: true` kaydı olan oturum. Kaydı olmayan ya da "gelmedi" ola
 ### `GET /api/raporlar/ders/{id}`
 ```json
 {
-  "dersId": 1, "dersKod": "BLM301", "dersAd": "Veritabanı Yönetim Sistemleri", "toplamOturumSayisi": 5,
+  "dersId": 1, "dersKod": "BLM301", "dersAd": "Veritabanı Yönetim Sistemleri", "toplamOturumSayisi": 4,
   "ogrenciler": [
-    { "ogrenciId": 4, "ogrenciNo": "1231600004", "adSoyad": "Fatma Şahin", "katildigiOturumSayisi": 2, "devamsizlikSayisi": 3, "katilimYuzdesi": 40 },
-    { "ogrenciId": 5, "ogrenciNo": "1231600005", "adSoyad": "Mustafa Çelik", "katildigiOturumSayisi": 1, "devamsizlikSayisi": 4, "katilimYuzdesi": 20 }
+    { "ogrenciId": 4, "ogrenciNo": "1231600004", "adSoyad": "Fatma Şahin", "katildigiOturumSayisi": 2, "devamsizlikSayisi": 2, "katilimYuzdesi": 50 },
+    { "ogrenciId": 5, "ogrenciNo": "1231600005", "adSoyad": "Mustafa Çelik", "katildigiOturumSayisi": 1, "devamsizlikSayisi": 3, "katilimYuzdesi": 25 }
   ]
 }
 ```
+Örnek, oturum 13 henüz açıkken alındı: örnek verideki 4 kapalı oturum sayılır, açık oturum sayılmaz
+(oturum 13 bitirilince `toplamOturumSayisi` 5 olur).
 `katilimYuzdesi` 0-100, bir ondalık; kapalı oturum yoksa 0. Hatalar: `404 DERS_BULUNAMADI`.
 
 ### `GET /api/raporlar/ders/{id}/excel`
@@ -365,6 +387,7 @@ Content-Disposition: attachment; filename=BLM301_yoklama_2026-12-01.xlsx; filena
 ```
 - Dosya adı `{DersKodu}_yoklama_{yyyy-MM-dd}.xlsx` (tarih: Türkiye saatine göre bugün). Türkçe karakterli kodlar
   `filename*` (UTF-8) ile tam, `filename` ile ASCII olarak gelir; tarayıcılar `filename*`'ı kullanır.
+  Panel başka bir adresten (CORS) bağlanıyorsa da başlık okunabilir: `Access-Control-Expose-Headers: Content-Disposition`.
 - Sayfalar: **Özet** (öğrenci başına sayılar, API ile aynı), **Yoklama** (öğrenci × oturum), **Kayıtlar**
   (her kayıt: zaman, kaynak, mesafe, düzelten), **Oturumlar**.
 - Tarih ve saatler **Europe/Istanbul**'a çevrilir ve gerçek tarih hücresidir (sıralanabilir). Öğrenci numaraları metindir.
@@ -394,6 +417,7 @@ Hatalar: `404 DERS_BULUNAMADI` (ProblemDetails, JSON).
 | `YoklamaAlindi` | Kamera yeni kayıt ekledi; öğretmen elle "geldi" işaretledi | `YoklamaAlindiOlayi`, `geldi: true` |
 | `YoklamaGeriAlindi` | Öğretmen elle "gelmedi" işaretledi | `YoklamaAlindiOlayi`, `geldi: false` |
 | `OturumListesiDegisti` | Açık oturumun dersinde öğrenci silindi / dersten çıkarıldı / derse eklendi | `OturumListesiDegistiOlayi` |
+| `OturumBitti` | Oturum bitirildi (bir kez; zaten kapalıysa gönderilmez) | `OturumBittiOlayi` |
 
 `YoklamaAlindiOlayi`:
 ```json
@@ -409,7 +433,16 @@ Hatalar: `404 DERS_BULUNAMADI` (ProblemDetails, JSON).
 `GET /api/oturumlar/{oturumId}/yoklama` ile listeyi **yeniden çeker**. Gerçek değişiklik olmayan işlemler
 (zaten kayıtlı öğrenciyi eklemek, derste olmayanı çıkarmak) olay göndermez.
 
-Olayların şemaları `openapi.json`'da da vardır (`YoklamaAlindiOlayi`, `OturumListesiDegistiOlayi`).
+`OturumBittiOlayi`:
+```json
+{ "oturumId": 13, "bitis": "2026-12-01T15:09:09.497423Z" }
+```
+Panel bu olayı alınca canlı ekranı kapatır ya da salt okunur yapar (başka sekmede ya da cihazda bitirilmiş olabilir).
+Oturum bittikten sonra da aynı gruba olay gelebilir: çevrimdışı kuyruktan gelen (zamanı oturum aralığında) kayıtlar
+`YoklamaAlindi`, kapalı oturumdaki elle düzeltmeler `YoklamaAlindi` / `YoklamaGeriAlindi` gönderir. Hâlâ abone olan
+panel bunları geçmiş listeye işleyebilir.
+
+Olayların şemaları `openapi.json`'da da vardır (`YoklamaAlindiOlayi`, `OturumListesiDegistiOlayi`, `OturumBittiOlayi`).
 
 ---
 
@@ -493,4 +526,10 @@ Taslaktan (iş bölümündeki şema ve uç listesi) sapmalar.
 **SignalR**
 - Hub metotları: `OturumaAboneOl(oturumId)`, `OturumdanAyril(oturumId)`. Adresteki `?oturumId=` kullanılmaz.
 - `YoklamaAlindi` yüküne `geldi` eklendi. Yeni olaylar: `YoklamaGeriAlindi` (elle "gelmedi"; panel `YoklamaAlindi`
-  ile her satırı "geldi" yaptığı için ayrı olay), `OturumListesiDegisti` (öğrenci listesi değişti, listeyi yeniden çek).
+  ile her satırı "geldi" yaptığı için ayrı olay), `OturumListesiDegisti` (öğrenci listesi değişti, listeyi yeniden çek),
+  `OturumBitti` (oturum kapandı).
+
+**Güvenlik ve işletim**
+- `POST /api/auth/giris` için IP başına hız sınırı; aşılınca `429 COK_FAZLA_DENEME` (taslakta yoktu).
+- Swagger arayüzü ve `/swagger/v1/swagger.json` yalnızca Development'ta varsayılan olarak açık (`Swagger:Acik`).
+- CORS yanıtı `Content-Disposition` başlığını açar (Excel dosya adı).

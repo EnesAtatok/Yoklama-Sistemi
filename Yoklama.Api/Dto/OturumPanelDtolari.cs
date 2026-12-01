@@ -65,6 +65,10 @@ public sealed record YoklamaAlindiOlayi(
     double? Mesafe,
     bool Geldi);
 
+/// <summary>SignalR "OturumBitti" olay yükü: oturum kapandı. Panel canlı ekranı kapatır ya da salt okunur yapar.</summary>
+/// <param name="Bitis">Oturumun kapandığı an (UTC).</param>
+public sealed record OturumBittiOlayi(int OturumId, DateTime Bitis);
+
 /// <summary><see cref="OturumListesiDegistiOlayi.Neden"/> değerleri.</summary>
 public static class ListeDegisimNedeni
 {

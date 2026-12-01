@@ -88,6 +88,8 @@ internal static class GuvenlikKurulumu
                 .WithOrigins(kaynaklar)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
+                // Excel indirmesinde dosya adı bu başlıkta; açılmazsa tarayıcı başka adresteki panele göstermez.
+                .WithExposedHeaders("Content-Disposition")
                 .AllowCredentials()); // SignalR istemcisi varsayılan olarak credentials ile bağlanır
         });
 

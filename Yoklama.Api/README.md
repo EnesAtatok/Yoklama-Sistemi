@@ -15,7 +15,7 @@ Gereksinim: .NET 8 SDK.
 
 ```sh
 cd Yoklama.Api
-dotnet run                 # http://localhost:5000, Swagger: http://localhost:5000/swagger
+dotnet run                 # http://localhost:5000, Swagger: http://localhost:5000/swagger (yalnızca Development'ta açık)
 ```
 
 **macOS:** 5000 portunu AirPlay Alıcısı kullanır (Sistem Ayarları → Genel → AirDrop ve Handoff). Ya onu kapat ya da
@@ -80,10 +80,18 @@ K3: `cd Yoklama.Panel && npm run api:tipler:dosya`.
 | `ASPNETCORE_URLS` | hayır | `http://0.0.0.0:5000` |
 | `Jwt__SureDakika` | hayır | Token geçerliliği, varsayılan `480` |
 | `Cors__IzinliKaynaklar__0` | hayır | Yalnızca panel başka bir adresten sunuluyorsa |
+| `Swagger__Acik` | hayır | `true`: Swagger arayüzü ve `/swagger/v1/swagger.json` açılır. Yayında varsayılan kapalı |
+| `HizSiniri__Giris__IzinSayisi` | hayır | Giriş ucunda IP başına pencere başına deneme, varsayılan `10`; `0` sınırı kapatır |
+| `HizSiniri__Giris__PencereSaniye` | hayır | Pencere uzunluğu, varsayılan `60` |
 
 **Başlangıç denetimi:** Development dışındaki her ortamda JWT anahtarı ya da cihaz anahtarı eksikse, kısaysa ya da
 `appsettings.Development.json`'daki geliştirme değeriyle aynıysa uygulama **başlamaz** ve hangi değişkenin
 ayarlanacağını yazar. Bu denetim hiçbir ayarla kapatılamaz.
+
+**Hız sınırı:** Giriş ucu istemcinin IP'sine göre sınırlanır. Uygulama ters vekil arkasındaysa bütün istekler vekilin
+IP'sinden gelir ve herkes aynı sınırı paylaşır. Bu durumda `X-Forwarded-For`'u işlemek için
+`ForwardedHeadersOptions` (yalnızca kendi vekilinize güvenerek) eklenmeli ya da sınır vekilde uygulanmalı; uygulamada
+bu henüz yapılandırılmadı.
 
 **HTTPS:** Uygulama HTTPS yönlendirmesi yapmaz. Token ve cihaz anahtarı açık metin gitmesin diye ya Kestrel'e sertifika
 verin ya da önüne HTTPS sonlandıran bir ters vekil (Caddy, nginx, IIS) koyun.

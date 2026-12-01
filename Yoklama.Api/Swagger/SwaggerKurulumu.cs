@@ -104,6 +104,7 @@ internal sealed class HubOlaylariFiltresi : IDocumentFilter
     {
         context.SchemaGenerator.GenerateSchema(typeof(Dto.YoklamaAlindiOlayi), context.SchemaRepository);
         context.SchemaGenerator.GenerateSchema(typeof(Dto.OturumListesiDegistiOlayi), context.SchemaRepository);
+        context.SchemaGenerator.GenerateSchema(typeof(Dto.OturumBittiOlayi), context.SchemaRepository);
 
         var neden = context.SchemaRepository.Schemas[nameof(Dto.OturumListesiDegistiOlayi)].Properties["neden"];
         neden.Enum = Dto.ListeDegisimNedeni.Tumu.Select(n => (IOpenApiAny)new OpenApiString(n)).ToList();

@@ -35,8 +35,13 @@ public class TestUygulamasi : WebApplicationFactory<Program>
     protected virtual IReadOnlyDictionary<string, string?> Ayarlar => new Dictionary<string, string?>
     {
         ["Jwt:Anahtar"] = JwtAnahtari,
-        ["Cihaz:Anahtarlar:0"] = CihazAnahtari
+        ["Cihaz:Anahtarlar:0"] = CihazAnahtari,
+        // Testler aynı IP'den (TestServer) çok sayıda giriş yapar; sınır yalnızca HizSiniriTestleri'nde düşürülür.
+        ["HizSiniri:Giris:IzinSayisi"] = "100000"
     };
+
+    /// <summary>Alt sınıfların test servislerine ekleme yapması için (ör. sahte IP ara katmanı).</summary>
+    protected virtual void TestServisleri(IServiceCollection services) { }
 
     /// <summary>false ise test verisi yüklenmez (ör. başlatma testleri).</summary>
     protected virtual bool TestVerisiYukle => true;
@@ -56,6 +61,7 @@ public class TestUygulamasi : WebApplicationFactory<Program>
             var eski = services.Single(d => d.ServiceType == typeof(DbContextOptions<YoklamaDbContext>));
             services.Remove(eski);
             services.AddDbContext<YoklamaDbContext>(o => o.UseSqlite(_baglantiDizesi));
+            TestServisleri(services);
         });
     }
 
