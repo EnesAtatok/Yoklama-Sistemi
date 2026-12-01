@@ -17,6 +17,7 @@ builder.Services.AddYoklamaVeritabani();
 builder.Services.AddYoklamaGuvenlik(builder.Configuration);
 builder.Services.AddYoklamaHatalari();
 builder.Services.AddYoklamaSwagger();
+builder.Services.AddYoklamaHizSiniri(builder.Configuration);
 
 builder.Services.AddSignalR().AddJsonProtocol(o => OrtakJson.Uygula(o.PayloadSerializerOptions));
 builder.Services.AddSingleton<YoklamaBildirici>();
@@ -39,18 +40,24 @@ if (!AyarDogrulayici.BelgeUretimiMi(System.Reflection.Assembly.GetEntryAssembly(
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-app.UseSwagger();
-app.UseSwaggerUI(o =>
+// Swagger arayüzü ve /swagger/v1/swagger.json: Development'ta açık, diğer ortamlarda Swagger:Acik=true ile açılır.
+// (openapi-uret.sh bu ara katmanı değil şema üreticisini doğrudan kullanır; ayardan etkilenmez.)
+if (app.Configuration.GetValue<bool?>("Swagger:Acik") ?? app.Environment.IsDevelopment())
 {
-    o.DocumentTitle = "Yoklama API";
-    o.EnablePersistAuthorization();
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(o =>
+    {
+        o.DocumentTitle = "Yoklama API";
+        o.EnablePersistAuthorization();
+    });
+}
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.UseRouting();
 app.UseCors(GuvenlikKurulumu.CorsPolitikasi);
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

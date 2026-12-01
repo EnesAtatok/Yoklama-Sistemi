@@ -57,19 +57,24 @@ public sealed class YoklamaServisi(YoklamaDbContext db, YoklamaBildirici bildiri
             ? "Bu derste zaten açık bir oturum var. Yeni oturum açmadan önce onu bitirin."
             : $"Bu derste zaten açık bir oturum var (#{acikId}). Yeni oturum açmadan önce onu bitirin.");
 
-    /// <summary>Oturumu kapatır. Zaten kapalıysa olduğu gibi döner (çift tıklama hata vermez).</summary>
+    /// <summary>
+    /// Oturumu kapatır ve gruba OturumBitti gönderir. Zaten kapalıysa olduğu gibi döner (çift tıklama hata vermez)
+    /// ve olay tekrar gönderilmez.
+    /// </summary>
     public async Task<Sonuc<OturumDto>> OturumBitirAsync(ClaimsPrincipal kullanici, int oturumId, CancellationToken ct)
     {
-        var oturum = await db.ErisilebilirOturumlar(kullanici).FirstOrDefaultAsync(o => o.Id == oturumId, ct);
-        if (oturum is null)
+        if (!await db.ErisilebilirOturumlar(kullanici).AnyAsync(o => o.Id == oturumId, ct))
             return Hata.Bulunamadi(SorunKodlari.OturumBulunamadi, "Oturum bulunamadı.");
 
-        if (oturum.Durum == OturumDurumu.Acik)
-        {
-            oturum.Durum = OturumDurumu.Kapali;
-            oturum.Bitis = Simdi;
-            await db.SaveChangesAsync(ct);
-        }
+        // Koşullu tek güncelleme: eşzamanlı iki "bitir" isteğinden yalnızca durumu gerçekten değiştiren olay gönderir.
+        var bitis = Simdi;
+        var kapatilan = await db.Oturumlar
+            .Where(o => o.Id == oturumId && o.Durum == OturumDurumu.Acik)
+            .ExecuteUpdateAsync(x => x.SetProperty(o => o.Durum, OturumDurumu.Kapali).SetProperty(o => o.Bitis, bitis), ct);
+        if (kapatilan == 1)
+            await bildirici.OturumBittiAsync(oturumId, bitis);
+
+        var oturum = await db.Oturumlar.AsNoTracking().FirstAsync(o => o.Id == oturumId, ct);
         return Sonuc<OturumDto>.Tamam(oturum.Dto());
     }
 

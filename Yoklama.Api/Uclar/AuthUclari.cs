@@ -21,11 +21,13 @@ internal static class AuthUclari
 
         g.MapPost("/giris", GirisYap)
             .AllowAnonymous()
+            .RequireRateLimiting(HizSiniri.GirisPolitikasi)
             .WithName("GirisYap")
-            .WithSummary("Öğretmen girişi; JWT döner.")
+            .WithSummary("Öğretmen girişi; JWT döner. IP başına hız sınırı var (varsayılan dakikada 10 deneme), aşılınca 429.")
             .Produces<GirisYaniti>()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         return app;
     }
