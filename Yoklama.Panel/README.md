@@ -51,3 +51,62 @@ npm run build
 ```
 
 Üretilen `Yoklama.Panel/dist` içeriği doğrudan `Yoklama.Api/wwwroot` klasörüne kopyalanarak tek adres üzerinden çalıştırılabilir.
+
+## Raporlar (K4)
+
+Ders bazında devamsızlık raporu, öğrenci devam detayı ve Excel'e aktarma. Üst menüde **Raporlar**.
+
+| Sayfa | Adres | Kullanılan uçlar |
+|---|---|---|
+| Ders raporu | `/raporlar?dersId={id}` | `GET /api/raporlar/ders/{id}`, Excel için `GET /api/raporlar/ders/{id}/excel` |
+| Öğrenci devam detayı | `/raporlar/ders/{dersId}/ogrenci/{ogrenciId}` | `GET /api/oturumlar?dersId={id}` ve her oturum için `GET /api/oturumlar/{id}/yoklama` |
+
+K2'de öğrenci bazında rapor ucu yoktur; detay sayfası bu iki uçtan türetilir.
+
+### Hesap kuralları
+
+API'deki `RaporServisi` ile aynıdır; sahte veri modu da aynı kurallarla hesaplar:
+
+- Yalnızca **kapalı** oturumlar sayılır. Açık oturum bitirilince rapora girer (detayda *Devam ediyor* olarak görünür, sayılmaz).
+- Yalnızca **şu an derse kayıtlı** öğrenciler sayılır.
+- Katılım, *geldi* kaydı olan oturumdur. Kaydı olmayan ya da *gelmedi* diye düzeltilen oturum devamsızlıktır.
+- Katılım yüzdesi bir ondalık ve **yarıyı çifte yuvarlama** ile hesaplanır (`yuvarlaCift`). K2 C#'ta `Math.Round` kullanır ve .NET yarıyı çifte yuvarlar (2,25 → 2,2); JavaScript'in `Math.round`'u ise yukarı yuvarlar (2,3). Böylece sahte mod ile API'nin sayıları birebir aynıdır.
+
+### Devamsızlık uyarısı
+
+API'de devamsızlık sınırı yoktur; bu, panel tarafında gösterilen bir uyarıdır ve hiçbir kaydı değiştirmez. Devamsızlık oranı %30'u aşarsa **Sınırı aştı**, %20 ve üzerindeyse **Sınıra yakın** rozeti çıkar. Sınırlar yalnızca `src/utils/raporAyarlari.ts` dosyasındadır.
+
+### Excel'e aktarma
+
+- **Gerçek Sunucu (API):** K2'nin ürettiği `.xlsx` (Özet, Yoklama, Kayıtlar, Oturumlar sayfaları). Dosya adı `Content-Disposition` başlığından alınır; okunamazsa `{DersKodu}_yoklama_{yyyy-MM-dd}.xlsx`.
+- **Sahte Veri Modu:** aynı özetin **CSV** dosyası (`{DersKodu}_yoklama_{yyyy-MM-dd}.csv`). Panelde `.xlsx` üretmek yeni bir bağımlılık gerektirirdi; CSV (UTF-8 BOM, `;` ayraç, ondalık virgül) Türkçe Excel'de doğrudan açılır.
+
+### Bilinmesi gerekenler
+
+- **Düzeltme notu** (ör. *Gelmedi olarak düzeltildi: Siz, 01.12.2026 15:41*) yalnızca API modunda görünür. Sahte veri düzeltme bilgisini tutmaz; *gelmedi* düzeltmesi kaydı siler.
+- Öğrenci detayının adresinde **`ogrenciNo` değil `ogrenciId`** kullanılır: öğrenci numarası kişisel veridir (KVKK) ve tarayıcı geçmişine ya da sunucu loglarına düşmemelidir. API'nin elle düzeltme ucu ve rapor satırları da `ogrenciId` ile çalışır.
+- Rapor tipleri `swagger-types.d.ts`'te değil `src/api/raporTipleri.ts`'tedir, çünkü `npm run api:tipler` o dosyayı baştan yazar.
+
+### Dosyalar
+
+K4'ün kodu ayrı dosyalardadır:
+
+| Dosya | İçerik |
+|---|---|
+| `src/api/raporTipleri.ts` | Rapor ve öğrenci detayı tipleri (K2'nin `RaporDtolari.cs` alanlarıyla aynı) |
+| `src/api/raporEsleyici.ts` | API yanıtı eşleyicileri |
+| `src/api/raporIstemci.ts` | `raporServisi`: ders raporu, Excel/CSV indirme, öğrenci devam detayı |
+| `src/utils/dosya.ts` | `Content-Disposition` çözme, dosya indirme, yedek dosya adı |
+| `src/utils/raporAyarlari.ts` | Devamsızlık sınırları |
+| `src/components/DevamsizlikRozeti.tsx` | Sınır rozeti |
+| `src/pages/RaporlarSayfasi.tsx`, `RaporlarSayfasi.css` | Ders raporu sayfası ve iki rapor sayfasının stilleri |
+| `src/pages/OgrenciRaporSayfasi.tsx` | Öğrenci devam detayı sayfası |
+
+K3 dosyalarındaki değişiklikler:
+
+- `src/api/istemci.ts`: `apiIstek` ikiye ayrıldı. `apiYanitAl` isteği gönderir, hata mesajını okur ve yanıtı döner; `apiIstek` onu çağırıp JSON'u çözer (davranışı aynıdır). Excel indirme gövdeyi JSON değil Blob olarak okumak zorundadır; bu ayrım sayesinde taban adres, `Authorization` başlığı ve hata okuma kopyalanmadan kullanılır. Ayrıca `apiIstek` ve `mockDbOku` export edildi.
+- `src/api/mappers.ts`: `sayiAl` ve `metinAl` export edildi.
+- `src/App.tsx`: `/raporlar` ve `/raporlar/ders/:dersId/ogrenci/:ogrenciId` rotaları.
+- `src/components/UstMenu.tsx`: **Raporlar** bağlantısı.
+
+Panel dışında: `Yoklama.Api/Servisler/ExcelServisi.cs` içinde sütun genişlikleri içeriğe göre genişletilir (Özet sayfasındaki etiketler kesiliyordu).

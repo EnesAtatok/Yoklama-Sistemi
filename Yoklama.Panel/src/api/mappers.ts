@@ -12,7 +12,7 @@ import type {
 
 type HamNesne = Record<string, unknown>;
 
-function sayiAl(nesne: HamNesne, ...anahtarlar: string[]): number {
+export function sayiAl(nesne: HamNesne, ...anahtarlar: string[]): number {
   for (const k of anahtarlar) {
     const deger = nesne[k];
     if (typeof deger === 'number' && !Number.isNaN(deger)) return deger;
@@ -23,7 +23,7 @@ function sayiAl(nesne: HamNesne, ...anahtarlar: string[]): number {
   return 0;
 }
 
-function metinAl(nesne: HamNesne, ...anahtarlar: string[]): string {
+export function metinAl(nesne: HamNesne, ...anahtarlar: string[]): string {
   for (const k of anahtarlar) {
     const deger = nesne[k];
     if (typeof deger === 'string') return deger;

@@ -1,0 +1,84 @@
+/* K4: Raporlar sayfasına özel stiller. Ortak stiller index.css'tedir (K3); burada yalnızca orada olmayanlar var. */
+
+/* Özet kartı: uyarı rengi (index.css'te ozet-yesil ve ozet-kirmizi var, uyarı karşılığı yok) */
+.ozet-uyari {
+  border-left: 4px solid var(--uyari);
+}
+
+/* Başlık satırının sağı: Yenile + Excel'e Aktar ve altındaki not */
+.rapor-aksiyonlari {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.rapor-aksiyon-butonlari {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Sıralanabilir tablo başlığı: başlık metni gibi görünen, klavyeyle odaklanabilen buton */
+.siralama-butonu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.siralama-butonu:hover {
+  color: var(--metin-ana);
+}
+
+.siralama-butonu:focus-visible {
+  outline: 2px solid var(--vurgu);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.siralama-oku {
+  display: inline-block;
+  min-width: 0.7rem;
+  font-size: 0.65rem;
+}
+
+/* Tablodaki öğrenci adı: detay sayfasına bağlantı */
+.tablo-link {
+  color: var(--metin-ana);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tablo-link:hover,
+.tablo-link:focus-visible {
+  color: var(--vurgu);
+  text-decoration: underline;
+}
+
+/* Öğrenci detayı: açık (devam eden) oturum satırı sayılmaz, soluk görünür */
+.satir-sayilmaz td {
+  color: var(--metin-soluk);
+  background: #fafbfc;
+}
+
+.satir-sayilmaz .rozet {
+  opacity: 0.75;
+}
+
+/* Öğrenci detayı başlığındaki öğrenci no ve ders */
+.ogrenci-rapor-alt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

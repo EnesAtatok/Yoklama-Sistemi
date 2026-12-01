@@ -59,6 +59,7 @@ public sealed class ExcelServisi(TimeProvider saat)
             satir++;
         }
         Genislikler(s, 14, 28, 11, 11, 12);
+        IcerigeGoreGenislet(s, 1, 4); // 1: ders başlığı, 4: açıklama; sağları boş, yana taşarlar
         s.SheetView.FreezeRows(6);
     }
 
@@ -88,6 +89,7 @@ public sealed class ExcelServisi(TimeProvider saat)
             satir++;
         }
         Genislikler(s, 14, 28);
+        IcerigeGoreGenislet(s);
         s.SheetView.Freeze(1, 2);
     }
 
@@ -111,6 +113,7 @@ public sealed class ExcelServisi(TimeProvider saat)
             satir++;
         }
         Genislikler(s, 18, 14, 28, 20, 20, 9, 9, 22, 20);
+        IcerigeGoreGenislet(s);
         s.SheetView.FreezeRows(1);
     }
 
@@ -129,6 +132,7 @@ public sealed class ExcelServisi(TimeProvider saat)
             satir++;
         }
         Genislikler(s, 11, 18, 18, 9, 15);
+        IcerigeGoreGenislet(s);
         s.SheetView.FreezeRows(1);
     }
 
@@ -148,9 +152,32 @@ public sealed class ExcelServisi(TimeProvider saat)
         }
     }
 
-    // Sütun genişlikleri sabit: AdjustToContents yazı tipi ölçümü ister, sunucuda yazı tipi olmayabilir.
+    // Sütunların en az genişlikleri. İçerik daha uzunsa IcerigeGoreGenislet genişletir.
     private static void Genislikler(IXLWorksheet s, params double[] genislikler)
     {
         for (var i = 0; i < genislikler.Length; i++) s.Column(i + 1).Width = genislikler[i];
+    }
+
+    private const double EnCokGenislik = 60;
+
+    /// <summary>
+    /// Her sütunu en uzun hücre metni sığacak kadar genişletir; hiç daraltmaz, en çok <see cref="EnCokGenislik"/>.
+    /// AdjustToContents kullanılmaz: yazı tipi ölçümü ister, sunucuda yazı tipi olmayabilir. Genişlik, görünen
+    /// metnin karakter sayısından tahmin edilir (Excel'in genişlik birimi bir rakamın genişliğidir; harflerin çoğu
+    /// daha dardır, tahmin biraz geniş kalır). Kalın ve büyük yazı için pay eklenir.
+    /// Ölçülmeyenler: <paramref name="haricSatirlar"/> (sağı boş olduğu için yana taşan başlık/açıklama satırları)
+    /// ve birleştirilmiş hücreler (birden fazla sütuna yayıldıkları için tek sütunu genişletmemeli).
+    /// </summary>
+    private static void IcerigeGoreGenislet(IXLWorksheet s, params int[] haricSatirlar)
+    {
+        foreach (var sutun in s.ColumnsUsed())
+        {
+            var gereken = sutun.CellsUsed()
+                .Where(h => !haricSatirlar.Contains(h.Address.RowNumber) && !h.IsMerged())
+                .Select(h => h.GetFormattedString().Length * (h.Style.Font.Bold ? 1.1 : 1.0) * h.Style.Font.FontSize / 11 + 2)
+                .DefaultIfEmpty(0)
+                .Max();
+            sutun.Width = Math.Max(sutun.Width, Math.Min(gereken, EnCokGenislik));
+        }
     }
 }
