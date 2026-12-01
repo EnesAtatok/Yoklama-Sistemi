@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- API ile ortak kurallar ve modeller (OgrenciNoKurali vb.) -->
+    <ProjectReference Include="..\Yoklama.Ortak\Yoklama.Ortak.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="haarcascade_frontalface_default.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

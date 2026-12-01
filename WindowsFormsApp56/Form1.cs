@@ -70,7 +70,7 @@ namespace WindowsFormsApp56
             chkRecognize.Location = new Point(670, 212);
             chkRecognize.AutoSize = true;
 
-            btnOgrenciKaydi.Text = "Öğrenci Kaydı";
+            btnOgrenciKaydi.Text = "Öğrenciler (kayıt / silme)";
             btnOgrenciKaydi.Location = new Point(670, 244);
             btnOgrenciKaydi.Size = new Size(210, 34);
             btnOgrenciKaydi.Click += BtnOgrenciKaydi_Click;
@@ -251,9 +251,10 @@ namespace WindowsFormsApp56
         {
             if (_capture != null) StopCamera(); // iki form aynı kamerayı açamaz
 
-            using (var form = new OgrenciKayitForm(_recognition, _ogrenciServisi))
+            // K4: liste ekranından yeni kayıt da silme de yapılır
+            using (var form = new OgrenciListesiForm(_recognition, _ogrenciServisi))
                 form.ShowDialog(this);
-            AdlariYukle(); // yeni öğrencinin adı tanımada görünsün
+            AdlariYukle(); // yeni öğrencinin adı görünsün, silinen öğrencinin adı kalksın
 
             SetStatus("Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
         }

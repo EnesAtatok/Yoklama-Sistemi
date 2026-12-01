@@ -30,8 +30,8 @@ Kaydedilen yüzler, programın çalıştığı klasördeki `TrainedFaces` klasö
 
 ### Öğrenci kaydı
 
-1. **Öğrenci Kaydı**'na bas.
-2. Öğrenci numarasını (5-12 haneli rakam) ve ad soyadı yaz.
+1. **Öğrenciler (kayıt / silme)**'ye, açılan listede **Yeni Öğrenci Kaydı**'na bas.
+2. Öğrenci numarasını (10 haneli rakam; kural `Yoklama.Ortak/OgrenciNoKurali.cs`'te, API ile aynı) ve ad soyadı yaz.
 3. Rıza metnini oku ve **Okudum, onaylıyorum** kutusunu işaretle.
 4. **Kaydı Başlat**'a bas. Ekrandaki yönlendirmeye göre başını hafifçe çevir; 15 kare otomatik alınır.
 
@@ -44,6 +44,16 @@ Kayıt sırasında çıkabilecek uyarılar:
 **İptal**'e basılırsa ya da pencere kapatılırsa o ana kadar alınan kareler silinir, kayıt oluşmaz.
 
 Kaydedilen yüzlerin dosya adı öğrenci numarasıdır (ör. `1231602057_1.png`). Öğrenci bilgileri ve rıza kaydı `TrainedFaces/ogrenciler.json` dosyasında tutulur.
+
+### Öğrenci silme (KVKK)
+
+**Öğrenciler (kayıt / silme)** listesinde öğrenciyi seç, **Seçili Öğrenciyi Sil**'e bas ve onayla. Sırasıyla:
+
+1. Öğrencinin bütün yüz görüntüleri (`{no}_*.png`) silinir.
+2. Öğrenci kaydı ve rıza bilgisi `ogrenciler.json`'dan silinir.
+3. Tanıma modeli kalan yüzlerle yeniden eğitilir; öğrenci artık tanınmaz.
+
+Bir yüz dosyası silinemezse (başka program kullanıyorsa) kayıt silinmez ve hata gösterilir; silme tekrar denenebilir. Sunucudaki kaydın silinmesi API bağlantısıyla birlikte eklenecek.
 
 ### Tanıma ekranı
 
@@ -91,9 +101,11 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 | `Kayit/IOgrenciServisi.cs` | Öğrenci kayıtlarına erişim arayüzü |
 | `Kayit/YerelOgrenciServisi.cs` | Öğrenci kayıtlarını `ogrenciler.json` dosyasında tutar |
 | `Kayit/RizaMetni.cs` | KVKK açık rıza metni ve sürümü |
+| `Kayit/OgrenciListesiForm.cs` | Öğrenci listesi: yeni kayıt ve silme |
+| `Kayit/OgrenciSilici.cs` | Öğrenciyi yüz görüntüleriyle birlikte siler, modeli yeniden eğitir |
 
 ## Bilinen eksikler
 
 - Canlılık kontrolü yok: telefondaki fotoğrafla tanınmak mümkün (doğruluk testinde ölçülüyor).
-- Öğrenci silme ve rızayı geri alma henüz yok (Aşama 3).
+- Öğrenci silme yalnızca kamera bilgisayarında; sunucudaki kayıt henüz silinmiyor (API bağlantısıyla gelecek).
 - Kayıtlar şimdilik yerel. Aşama 2'de `IOgrenciServisi`'nin API'ye bağlanan sürümü yazılacak.

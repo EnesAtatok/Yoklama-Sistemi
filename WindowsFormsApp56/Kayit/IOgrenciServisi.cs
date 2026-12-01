@@ -19,5 +19,11 @@ namespace WindowsFormsApp56
 
         /// <summary>Öğrencinin adını soyadını döndürür; öğrenci yoksa null döner.</summary>
         string AdSoyadGetir(string ogrenciNo);
+
+        /// <summary>
+        /// Öğrencinin kaydını (ad soyad ve rıza bilgisi) siler. Kayıt silindiyse true, zaten yoksa false döner.
+        /// Yüz görüntülerini silmez; onlar OgrenciSilici'nin işidir.
+        /// </summary>
+        bool Sil(string ogrenciNo);
     }
 }
