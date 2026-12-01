@@ -16,13 +16,17 @@ namespace Yoklama.Api.Tests.Altyapi;
 /// <summary>
 /// Uygulamayı bellekteki SQLite ile ayağa kaldırır. Migration'lar gerçekten uygulanır (Program.cs içinde),
 /// ardından <see cref="TestVerisi"/> yüklenir. Her örnek kendi veritabanına sahiptir.
+/// Veritabanı paylaşılan önbellekli (Cache=Shared) bellek içi SQLite'tır: her DbContext kendi bağlantısını açar,
+/// böylece eşzamanlı istekler gerçek bir sunucudaki gibi ayrı bağlantılardan yazar. Açık tutulan
+/// <c>_canliTut</c> bağlantısı veritabanının test boyunca silinmemesini sağlar.
 /// </summary>
 public class TestUygulamasi : WebApplicationFactory<Program>
 {
     public const string JwtAnahtari = "test-jwt-anahtari-en-az-otuz-iki-bayt-uzunlugunda-0123456789";
     public const string CihazAnahtari = "test-cihaz-anahtari-0123456789";
 
-    private readonly SqliteConnection _baglanti = new("Data Source=:memory:");
+    private readonly string _baglantiDizesi = $"Data Source=yoklama-test-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+    private SqliteConnection? _canliTut;
 
     /// <summary>Ortam adı. Varsayılan "Testing": örnek veri tohumlanmaz, geliştirme ayarları yüklenmez.</summary>
     protected virtual string Ortam => "Testing";
@@ -39,7 +43,8 @@ public class TestUygulamasi : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        _baglanti.Open();
+        _canliTut = new SqliteConnection(_baglantiDizesi);
+        _canliTut.Open();
         builder.UseEnvironment(Ortam);
         foreach (var (anahtar, deger) in Ayarlar)
         {
@@ -50,7 +55,7 @@ public class TestUygulamasi : WebApplicationFactory<Program>
         {
             var eski = services.Single(d => d.ServiceType == typeof(DbContextOptions<YoklamaDbContext>));
             services.Remove(eski);
-            services.AddDbContext<YoklamaDbContext>(o => o.UseSqlite(_baglanti));
+            services.AddDbContext<YoklamaDbContext>(o => o.UseSqlite(_baglantiDizesi));
         });
     }
 
@@ -96,6 +101,6 @@ public class TestUygulamasi : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _baglanti.Dispose();
+        if (disposing) _canliTut?.Dispose();
     }
 }

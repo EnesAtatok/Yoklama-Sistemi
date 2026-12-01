@@ -43,9 +43,13 @@ internal static class SwaggerKurulumu
             });
 
             o.SupportNonNullableReferenceTypes();
+            // Referanslı alanlar (enum, DTO) "allOf + nullable" yazılır; yoksa "kaynak: YoklamaKaynagi?" gibi
+            // null olabilen alanların nullable bilgisi kaybolur.
+            o.UseAllOfToExtendReferenceSchemas();
             o.SchemaFilter<EnumSemaFiltresi>();
             o.SchemaFilter<ZorunluAlanFiltresi>();
             o.OperationFilter<YetkiOperasyonFiltresi>();
+            o.DocumentFilter<HubOlaylariFiltresi>();
 
             foreach (var assembly in new[] { typeof(Program).Assembly, typeof(OgrenciDto).Assembly })
             {
@@ -63,6 +67,7 @@ internal sealed class EnumSemaFiltresi : ISchemaFilter
     public void Apply(OpenApiSchema schema, SchemaFilterContext context)
     {
         if (!context.Type.IsEnum) return;
+        if (schema.AllOf is { Count: > 0 }) return; // alanın kendisi: enumun şemasına referans verir, kopyalanmaz
         schema.Type = "string";
         schema.Format = null;
         schema.Enum = Enum.GetNames(context.Type)
@@ -72,9 +77,10 @@ internal sealed class EnumSemaFiltresi : ISchemaFilter
 }
 
 /// <summary>
-/// Sunucu alanları hiç atlamaz (değer yoksa null yazar), bu yüzden kendi tiplerimizdeki her alan "required" işaretlenir;
+/// Yanıt tipleri: sunucu alanları hiç atlamaz (değer yoksa null yazar), bu yüzden her alan "required" işaretlenir;
 /// null olabilmesi "nullable" ile ayrıca belirtilir. Böylece openapi-typescript "id: number" ve
 /// "rizaTarihi: string | null" üretir ("id?: number" ya da "rizaTarihi?: string | null" değil).
+/// İstek tipleri (adı "Istegi" ile biten): yalnızca null olamayan alanlar zorunludur, null olabilenler gönderilmeyebilir.
 /// </summary>
 internal sealed class ZorunluAlanFiltresi : ISchemaFilter
 {
@@ -82,8 +88,20 @@ internal sealed class ZorunluAlanFiltresi : ISchemaFilter
     {
         if (schema.Properties is not { Count: > 0 }) return;
         if (context.Type.Namespace?.StartsWith("Microsoft.", StringComparison.Ordinal) == true) return; // ProblemDetails vb.
-        foreach (var ad in schema.Properties.Keys) schema.Required.Add(ad);
+
+        var istek = context.Type.Name.EndsWith("Istegi", StringComparison.Ordinal);
+        foreach (var (ad, alan) in schema.Properties)
+        {
+            if (!istek || !alan.Nullable) schema.Required.Add(ad);
+        }
     }
+}
+
+/// <summary>SignalR olay yükü HTTP ucunda geçmediği için şemaya elle eklenir; K3 tipi buradan üretebilsin.</summary>
+internal sealed class HubOlaylariFiltresi : IDocumentFilter
+{
+    public void Apply(OpenApiDocument doc, DocumentFilterContext context) =>
+        context.SchemaGenerator.GenerateSchema(typeof(Dto.YoklamaAlindiOlayi), context.SchemaRepository);
 }
 
 /// <summary>Uçların yetki politikasına göre Swagger'da kilit (Bearer / cihaz anahtarı) gösterir.</summary>

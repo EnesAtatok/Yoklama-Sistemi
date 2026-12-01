@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Yoklama.Api.Veri;
 
 namespace Yoklama.Api.Hatalar;
 
@@ -43,6 +45,14 @@ internal sealed class GenelHataIsleyici(IProblemDetailsService problemServisi, I
                 ? Sorun.VarsayilanMesaj(durum)
                 : "İstek okunamadı. Gövdenin geçerli JSON olduğundan ve alanların doğru türde olduğundan emin olun.";
             logger.LogInformation(hata, "Geçersiz istek: {Yol}", ctx.Request.Path);
+        }
+        else if (hata is DbUpdateException db && TekilIhlal.Mi(db))
+        {
+            // Uçların kendisi yakalamadığı bir yarış kalırsa bile 500 değil 409 dönsün.
+            durum = StatusCodes.Status409Conflict;
+            kod = SorunKodlari.Cakisma;
+            mesaj = "Kayıt aynı anda başka bir istekle değişti. İsteği tekrar deneyin.";
+            logger.LogWarning(hata, "Tekil indeks çakışması: {Yontem} {Yol}", ctx.Request.Method, ctx.Request.Path);
         }
         else
         {

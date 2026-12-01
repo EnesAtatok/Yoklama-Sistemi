@@ -14,7 +14,14 @@ public static class SorunKodlari
     public const string YetkiYok = "YETKI_YOK";
     public const string Bulunamadi = "BULUNAMADI";
     public const string DersBulunamadi = "DERS_BULUNAMADI";
+    public const string OturumBulunamadi = "OTURUM_BULUNAMADI";
+    public const string OgrenciBulunamadi = "OGRENCI_BULUNAMADI";
     public const string Cakisma = "CAKISMA";
+    public const string AcikOturumVar = "ACIK_OTURUM_VAR";
+    public const string OturumKapali = "OTURUM_KAPALI";
+    public const string DerseKayitliDegil = "DERSE_KAYITLI_DEGIL";
+    public const string RizaYok = "RIZA_YOK";
+    public const string ZamanGecersiz = "ZAMAN_GECERSIZ";
     public const string KuralIhlali = "KURAL_IHLALI";
     public const string SunucuHatasi = "SUNUCU_HATASI";
 }

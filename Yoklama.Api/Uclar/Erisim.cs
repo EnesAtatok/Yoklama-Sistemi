@@ -18,4 +18,13 @@ internal static class Erisim
             return db.Dersler;
         return db.Dersler.Where(_ => false);
     }
+
+    public static IQueryable<Oturum> ErisilebilirOturumlar(this YoklamaDbContext db, ClaimsPrincipal kullanici)
+    {
+        if (kullanici.OgretmenIdGetir() is int ogretmenId)
+            return db.Oturumlar.Where(o => o.Ders.OgretmenId == ogretmenId);
+        if (kullanici.CihazMi())
+            return db.Oturumlar;
+        return db.Oturumlar.Where(_ => false);
+    }
 }
