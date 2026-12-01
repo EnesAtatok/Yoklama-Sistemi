@@ -1,0 +1,4 @@
+﻿DenemeNo;Tarih;KatilimciKodu;Grup;GercekOgrenciNo;Kosul;Sonuc;TaninanOgrenciNo;Uzaklik;Not
+1;2026-12-07;K01;kayitli;9000000001;normal;dogru;9000000001;52;Örnek satır (kurgusal)
+2;2026-12-07;K01;kayitli;9000000001;los;bilinmiyor;9000000004;93;Örnek satır (kurgusal) - test modunda en yakın kişi görüldü
+3;2026-12-07;K21;kayitsiz;;normal;yanlis-kisi;9000000007;76;Örnek satır (kurgusal) - kayıtsız kişi kayıtlı biri sanıldı
