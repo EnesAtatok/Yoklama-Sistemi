@@ -18,6 +18,11 @@ export function DerslerSayfasi() {
   const [seciliDers, setSeciliDers] = useState<DersOzeti | null>(null);
   const [dersOgrencileri, setDersOgrencileri] = useState<Ogrenci[]>([]);
   const [ogrenciYukleniyor, setOgrenciYukleniyor] = useState(false);
+  const [eklenecekNo, setEklenecekNo] = useState('');
+  const [ogrenciIslemde, setOgrenciIslemde] = useState(false);
+  const [modalMesaj, setModalMesaj] = useState<{ tur: 'hata' | 'basari'; metin: string } | null>(
+    null
+  );
 
   const verileriYukle = useCallback(async () => {
     if (!ogretmen) return;
@@ -74,8 +79,65 @@ export function DerslerSayfasi() {
     }
   };
 
+  const derseOgrenciEkle = async () => {
+    if (!seciliDers) return;
+    setOgrenciIslemde(true);
+    setModalMesaj(null);
+    try {
+      const ogrenci = await panelServisi.derseOgrenciEkle(
+        seciliDers.id,
+        eklenecekNo,
+        veriKaynagi,
+        token
+      );
+      setDersOgrencileri(
+        await panelServisi.dersOgrencileriniGetir(seciliDers.id, veriKaynagi, token)
+      );
+      setEklenecekNo('');
+      setModalMesaj({
+        tur: 'basari',
+        metin: `${ogrenci.adSoyad} (${ogrenci.ogrenciNo}) derse eklendi.`,
+      });
+      void verileriYukle(); // karttaki öğrenci sayısı
+    } catch (err: unknown) {
+      setModalMesaj({
+        tur: 'hata',
+        metin: err instanceof Error ? err.message : 'Öğrenci derse eklenemedi.',
+      });
+    } finally {
+      setOgrenciIslemde(false);
+    }
+  };
+
+  const derstenCikar = async (ogrenci: Ogrenci) => {
+    if (!seciliDers) return;
+    const onay = window.confirm(
+      `${ogrenci.adSoyad} (${ogrenci.ogrenciNo}) ${seciliDers.kod} dersinden çıkarılsın mı?\n` +
+        'Eski yoklama kayıtları silinmez; öğrenci yeniden eklenirse tekrar görünür.'
+    );
+    if (!onay) return;
+
+    setOgrenciIslemde(true);
+    setModalMesaj(null);
+    try {
+      await panelServisi.derstenOgrenciCikar(seciliDers.id, ogrenci.id, veriKaynagi, token);
+      setDersOgrencileri((liste) => liste.filter((o) => o.id !== ogrenci.id));
+      setModalMesaj({ tur: 'basari', metin: `${ogrenci.adSoyad} dersten çıkarıldı.` });
+      void verileriYukle();
+    } catch (err: unknown) {
+      setModalMesaj({
+        tur: 'hata',
+        metin: err instanceof Error ? err.message : 'Öğrenci dersten çıkarılamadı.',
+      });
+    } finally {
+      setOgrenciIslemde(false);
+    }
+  };
+
   const ogrenciListesiniAc = async (ders: DersOzeti) => {
     setSeciliDers(ders);
+    setEklenecekNo('');
+    setModalMesaj(null);
     setOgrenciYukleniyor(true);
     try {
       const liste = await panelServisi.dersOgrencileriniGetir(ders.id, veriKaynagi, token);
@@ -265,6 +327,46 @@ export function DerslerSayfasi() {
               </button>
             </div>
 
+            <form
+              className="derse-ekle-formu"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void derseOgrenciEkle();
+              }}
+            >
+              <label className="form-etiket derse-ekle-etiket">
+                Derse öğrenci ekle
+                <input
+                  className="form-girdi form-girdi-kucuk mono"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="10 haneli öğrenci no"
+                  value={eklenecekNo}
+                  onChange={(e) => setEklenecekNo(e.target.value.replace(/\D/g, ''))}
+                  disabled={ogrenciIslemde}
+                />
+              </label>
+              <button
+                type="submit"
+                className="buton buton-birincil buton-kucuk"
+                disabled={ogrenciIslemde || eklenecekNo.length !== 10}
+              >
+                Derse Ekle
+              </button>
+            </form>
+            <p className="alt-aciklama derse-ekle-not">
+              Öğrenci önce kamera bilgisayarında kaydedilmiş olmalı (kayıt sunucuya otomatik gider).
+            </p>
+
+            {modalMesaj && (
+              <div
+                className={`uyari ${modalMesaj.tur === 'hata' ? 'uyari-hata' : 'uyari-basari'}`}
+                role={modalMesaj.tur === 'hata' ? 'alert' : 'status'}
+              >
+                {modalMesaj.metin}
+              </div>
+            )}
+
             {ogrenciYukleniyor ? (
               <div className="bos-durum">Öğrenci listesi yükleniyor...</div>
             ) : (
@@ -275,6 +377,7 @@ export function DerslerSayfasi() {
                       <th>Öğrenci No</th>
                       <th>Ad Soyad</th>
                       <th>KVKK Yüz Tanıma Rızası</th>
+                      <th aria-label="İşlem" />
                     </tr>
                   </thead>
                   <tbody>
@@ -292,6 +395,16 @@ export function DerslerSayfasi() {
                               Rıza Yok (Elle Yoklama)
                             </span>
                           )}
+                        </td>
+                        <td className="hucre-sag">
+                          <button
+                            type="button"
+                            className="buton buton-ikincil buton-kucuk"
+                            disabled={ogrenciIslemde}
+                            onClick={() => void derstenCikar(ogr)}
+                          >
+                            Dersten Çıkar
+                          </button>
                         </td>
                       </tr>
                     ))}

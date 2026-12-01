@@ -15,9 +15,9 @@ internal static class DersUclari
         var g = app.MapGroup("/api/dersler").WithTags("Dersler");
 
         g.MapGet("", DersleriGetir)
-            .RequireAuthorization(Politikalar.Ogretmen)
+            .RequireAuthorization(Politikalar.OgretmenVeyaCihaz)
             .WithName("DersleriGetir")
-            .WithSummary("Giriş yapan öğretmenin dersleri.")
+            .WithSummary("Öğretmen: kendi dersleri. Kamera: bütün dersler (öğrenci kaydında ders seçimi için).")
             .Produces<List<DersDto>>();
 
         g.MapGet("/{id:int}/ogrenciler", DersOgrencileriniGetir)
@@ -28,9 +28,9 @@ internal static class DersUclari
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         g.MapPost("/{id:int}/ogrenciler", OgrenciEkle)
-            .RequireAuthorization(Politikalar.Ogretmen)
+            .RequireAuthorization(Politikalar.OgretmenVeyaCihaz)
             .WithName("DerseOgrenciEkle")
-            .WithSummary("Kayıtlı öğrenciyi derse ekler. Zaten kayıtlıysa 200.")
+            .WithSummary("Kayıtlı öğrenciyi derse ekler (öğretmen: kendi dersine, kamera: kayıt ekranında seçilen derse). Zaten kayıtlıysa 200.")
             .Produces<OgrenciDto>(StatusCodes.Status201Created)
             .Produces<OgrenciDto>()
             .ProducesProblem(StatusCodes.Status400BadRequest)

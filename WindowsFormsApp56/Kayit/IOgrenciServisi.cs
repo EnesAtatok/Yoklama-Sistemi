@@ -3,8 +3,8 @@ using System.Collections.Generic;
 namespace WindowsFormsApp56
 {
     /// <summary>
-    /// Öğrenci kayıtlarına erişim.
-    /// Aşama 2'de yerine POST /api/ogrenciler çağıran bir servis gelecek.
+    /// Öğrenci kayıtlarına erişim. YerelOgrenciServisi yalnızca bu bilgisayarda tutar;
+    /// SunuculuOgrenciServisi buna ek olarak kayıt ve silmeyi sunucuya iletir.
     /// </summary>
     public interface IOgrenciServisi
     {

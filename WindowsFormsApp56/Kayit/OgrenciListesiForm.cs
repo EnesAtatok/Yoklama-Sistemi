@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace WindowsFormsApp56
@@ -14,6 +16,7 @@ namespace WindowsFormsApp56
         private readonly ListView liste = new ListView();
         private readonly Button btnYeni = new Button();
         private readonly Button btnSil = new Button();
+        private readonly Button btnDersler = new Button();
         private readonly Button btnKapat = new Button();
         private readonly Label lblDurum = new Label();
 
@@ -34,14 +37,14 @@ namespace WindowsFormsApp56
         private void ArayuzuKur()
         {
             Text = "Öğrenciler";
-            ClientSize = new Size(700, 420);
+            ClientSize = new Size(860, 420);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
 
             liste.Location = new Point(12, 12);
-            liste.Size = new Size(500, 396);
+            liste.Size = new Size(660, 396);
             liste.View = View.Details;
             liste.FullRowSelect = true;
             liste.MultiSelect = false;
@@ -50,30 +53,37 @@ namespace WindowsFormsApp56
             liste.Columns.Add("Öğrenci No", 100);
             liste.Columns.Add("Ad Soyad", 180);
             liste.Columns.Add("Rıza Tarihi", 120);
-            liste.Columns.Add("Yüz", 70, HorizontalAlignment.Right);
+            liste.Columns.Add("Yüz", 50, HorizontalAlignment.Right);
+            liste.Columns.Add("Dersler", 180);
             liste.SelectedIndexChanged += (s, e) => ButonlariGuncelle();
 
             btnYeni.Text = "Yeni Öğrenci Kaydı";
-            btnYeni.Location = new Point(524, 12);
+            btnYeni.Location = new Point(684, 12);
             btnYeni.Size = new Size(164, 34);
             btnYeni.Click += BtnYeni_Click;
 
+            btnDersler.Text = "Derslere Ekle...";
+            btnDersler.Location = new Point(684, 56);
+            btnDersler.Size = new Size(164, 34);
+            btnDersler.Enabled = false;
+            btnDersler.Click += BtnDersler_Click;
+
             btnSil.Text = "Seçili Öğrenciyi Sil";
-            btnSil.Location = new Point(524, 56);
+            btnSil.Location = new Point(684, 100);
             btnSil.Size = new Size(164, 34);
             btnSil.Enabled = false;
             btnSil.Click += BtnSil_Click;
 
             btnKapat.Text = "Kapat";
-            btnKapat.Location = new Point(524, 374);
+            btnKapat.Location = new Point(684, 374);
             btnKapat.Size = new Size(164, 34);
             btnKapat.DialogResult = DialogResult.Cancel;
             CancelButton = btnKapat;
 
-            lblDurum.Location = new Point(524, 104);
-            lblDurum.Size = new Size(164, 260);
+            lblDurum.Location = new Point(684, 148);
+            lblDurum.Size = new Size(164, 216);
 
-            Controls.AddRange(new Control[] { liste, btnYeni, btnSil, btnKapat, lblDurum });
+            Controls.AddRange(new Control[] { liste, btnYeni, btnDersler, btnSil, btnKapat, lblDurum });
         }
 
         /// <summary>Kayıt dosyasını yeniden okur ve listeyi doldurur.</summary>
@@ -90,6 +100,7 @@ namespace WindowsFormsApp56
                     satir.SubItems.Add(o.AdSoyad);
                     satir.SubItems.Add(o.RizaVerildi ? o.RizaTarihi.ToString("dd.MM.yyyy HH:mm") : "Yok");
                     satir.SubItems.Add(_silici.YuzDosyalari(o.OgrenciNo).Count.ToString());
+                    satir.SubItems.Add("");
                     satir.Tag = o;
                     liste.Items.Add(satir);
                 }
@@ -106,11 +117,62 @@ namespace WindowsFormsApp56
                 liste.EndUpdate();
             }
             ButonlariGuncelle();
+            _ = DersSutunuDoldurAsync();
+        }
+
+        /// <summary>
+        /// Dersler sütununu sunucudan doldurur. Kuyrukta bekleyen (henüz gönderilmemiş) ders kayıtları
+        /// "*" ile gösterilir. Sunucuya ulaşılamazsa sütun boş kalır, liste yine çalışır.
+        /// </summary>
+        private async Task DersSutunuDoldurAsync()
+        {
+            var sunuculu = _servis as SunuculuOgrenciServisi;
+            if (sunuculu?.Istemci == null) return;
+            try
+            {
+                var dersler = await sunuculu.Istemci.DersleriGetirAsync();
+                var kayitlar = await Task.WhenAll(dersler.Select(async d =>
+                    (ders: d, ogrenciler: await sunuculu.Istemci.DersOgrencileriniGetirAsync(d.Id))));
+                if (IsDisposed) return;
+
+                var kodlar = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                foreach (var (ders, ogrenciler) in kayitlar.OrderBy(k => k.ders.Kod, StringComparer.Ordinal))
+                    foreach (var o in ogrenciler)
+                    {
+                        if (!kodlar.TryGetValue(o.OgrenciNo, out var l)) kodlar[o.OgrenciNo] = l = new List<string>();
+                        l.Add(ders.Kod);
+                    }
+
+                foreach (ListViewItem satir in liste.Items)
+                {
+                    var no = ((OgrenciKayitIstegi)satir.Tag).OgrenciNo;
+                    var metin = kodlar.TryGetValue(no, out var l) ? new List<string>(l) : new List<string>();
+                    foreach (var id in sunuculu.BekleyenDersler(no))
+                    {
+                        var d = dersler.FirstOrDefault(x => x.Id == id);
+                        if (d != null && !metin.Contains(d.Kod)) metin.Add(d.Kod + "*");
+                    }
+                    satir.SubItems[4].Text = metin.Count > 0 ? string.Join(", ", metin) : "—";
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                if (!IsDisposed) lblDurum.Text += "\n\nDersler alınamadı: " + ex.Message;
+            }
         }
 
         private void ButonlariGuncelle()
         {
             btnSil.Enabled = liste.SelectedItems.Count == 1;
+            btnDersler.Enabled = liste.SelectedItems.Count == 1 && _servis is SunuculuOgrenciServisi s && s.Istemci != null;
+        }
+
+        private void BtnDersler_Click(object sender, EventArgs e)
+        {
+            if (liste.SelectedItems.Count != 1) return;
+            var ogrenci = (OgrenciKayitIstegi)liste.SelectedItems[0].Tag;
+            using (var form = new DersSecimForm(_servis, ogrenci))
+                if (form.ShowDialog(this) == DialogResult.OK) ListeyiYenile();
         }
 
         private void BtnYeni_Click(object sender, EventArgs e)
@@ -129,7 +191,10 @@ namespace WindowsFormsApp56
             var onay = MessageBox.Show(this,
                 ogrenci.AdSoyad + " (" + ogrenci.OgrenciNo + ") silinecek:\n\n" +
                 "• " + yuzSayisi + " yüz görüntüsü\n" +
-                "• öğrenci kaydı ve rıza bilgisi\n\n" +
+                "• öğrenci kaydı ve rıza bilgisi\n" +
+                (_servis is SunuculuOgrenciServisi
+                    ? "• sunucudaki kaydı, ders kayıtları ve bütün yoklama geçmişi\n  (sunucuya ulaşılamazsa ulaşılınca silinir)\n\n"
+                    : "\n") +
                 "Öğrenci artık kamerada tanınmayacak. Bu işlem geri alınamaz.\nDevam edilsin mi?",
                 "Öğrenciyi Sil", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (onay != DialogResult.Yes) return;

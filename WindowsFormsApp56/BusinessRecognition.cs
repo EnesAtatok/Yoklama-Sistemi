@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using Emgu.CV;
@@ -27,6 +28,9 @@ namespace WindowsFormsApp56
         /// "Bilinmiyor" durumunda da en yakın no ve uzaklık yazılır, ör. "Bilinmiyor (9000000004, 93)".
         /// </summary>
         public bool TestModu { get; set; }
+
+        /// <summary>Son <see cref="Process"/> çağrısında eşiği geçen (tanınan) yüzler.</summary>
+        public List<TanimaSonucu> SonTanimalar { get; } = new List<TanimaSonucu>();
 
         public BusinessRecognition(string cascadePath, string facesFolder)
         {
@@ -64,6 +68,7 @@ namespace WindowsFormsApp56
         public int Process(Mat frame, bool recognize, out Mat lastFace)
         {
             lastFace = null;
+            SonTanimalar.Clear();
             var faces = DetectFaces(frame);
             Rectangle biggest = Rectangle.Empty;
             using (var clean = frame.Clone()) // çerçeve çizilmemiş kopya
@@ -82,6 +87,7 @@ namespace WindowsFormsApp56
                         var sonuc = Classifier.Tani(face);
                         label = EtiketOlustur(sonuc);
                         if (!sonuc.Tanindi) color = new MCvScalar(0, 0, 255);
+                        else SonTanimalar.Add(sonuc);
                     }
                 }
 

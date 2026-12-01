@@ -1042,6 +1042,31 @@ p {
   overflow-y: auto;
 }
 
+/* Ders öğrenci listesi: derse öğrenci ekleme */
+.derse-ekle-formu {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  padding: 1rem 1.35rem 0;
+}
+
+.derse-ekle-etiket {
+  flex: 1;
+}
+
+.derse-ekle-not {
+  padding: 0.35rem 1.35rem 0.75rem;
+  margin: 0;
+}
+
+.modal-icerik > .uyari {
+  margin: 0 1.35rem 0.75rem;
+}
+
+.hucre-sag {
+  text-align: right;
+}
+
 @media (max-width: 640px) {
   .hesap-kartlari,
   .mod-secici,

@@ -6,6 +6,7 @@ Yoklama Sistemi projesinin **K3 (Öğretmen Paneli)** bileşenidir. React, Vite 
 
 - **Öğretmen Girişi (`POST /api/auth/giris`):** JWT tabanlı kimlik doğrulama; her öğretmen yalnızca kendisine tanımlı dersleri görür.
 - **Ders Listesi ve Oturum Yönetimi (`GET /api/dersler`, `GET /api/dersler/{id}/ogrenciler`, `POST /api/oturumlar`, `POST /api/oturumlar/{id}/bitir`):** Derse kayıtlı öğrencilerin ve KVKK açık rıza durumlarının görüntülenmesi, yeni yoklama oturumu başlatma ve açık oturumu sonlandırma.
+- **Derse Öğrenci Ekleme / Çıkarma (`POST /api/dersler/{id}/ogrenciler`, `DELETE /api/dersler/{id}/ogrenciler/{ogrenciId}`):** Derslerim → **Öğrenci Listesi** penceresinden, kamera bilgisayarında kaydedilmiş öğrenci numarasıyla derse eklenir ya da dersten çıkarılır. Dersten çıkarmak eski yoklama kayıtlarını silmez.
 - **Canlı Oturum Ekranı (`/hub/yoklama` — `YoklamaAlindi`):** Oturum açıldığında dersin öğrencileri *Gelmedi* olarak listelenir; SignalR üzerinden gelen `YoklamaAlindi` olaylarıyla sayfa yenilenmeden anlık olarak *Geldi* durumuna, saat ve mesafe bilgisiyle güncellenir.
 - **Elle Düzeltme ve Geçmiş Oturumlar (`GET /api/oturumlar/{id}/yoklama`, `PUT /api/oturumlar/{id}/yoklama/{ogrenciId}`):** Yanlış tanımayı geri alma, KVKK rızası olmayan veya kamerada tanınmayan öğrencileri *Elle* olarak işaretleme ve geçmiş oturumları ders bazında inceleme.
 
