@@ -73,6 +73,18 @@ namespace WindowsFormsApp56
             return Bul(Oku(), ogrenciNo)?.AdSoyad;
         }
 
+        /// <inheritdoc />
+        public bool Sil(string ogrenciNo)
+        {
+            var liste = Oku(); // dosya bozuksa burada durur, üzerine yazılmaz
+            var kayit = Bul(liste, ogrenciNo);
+            if (kayit == null) return false;
+
+            liste.Remove(kayit);
+            Yaz(liste);
+            return true;
+        }
+
         private static OgrenciKayitIstegi Bul(List<OgrenciKayitIstegi> liste, string ogrenciNo)
         {
             if (string.IsNullOrWhiteSpace(ogrenciNo)) return null;

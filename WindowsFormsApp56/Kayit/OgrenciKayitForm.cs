@@ -78,6 +78,7 @@ namespace WindowsFormsApp56
             var lblOgrenciNo = new Label { Text = "Öğrenci No", Location = new Point(670, 12), AutoSize = true };
             txtOgrenciNo.Location = new Point(670, 34);
             txtOgrenciNo.Width = 280;
+            txtOgrenciNo.MaxLength = Yoklama.Ortak.OgrenciNoKurali.Uzunluk;
             txtOgrenciNo.TextChanged += Girdi_Degisti;
 
             var lblAdSoyad = new Label { Text = "Ad Soyad", Location = new Point(670, 64), AutoSize = true };
@@ -388,18 +389,19 @@ namespace WindowsFormsApp56
         private string IlkEksik()
         {
             if (_capture == null) return "Kamera açık değil, kayıt yapılamaz";
-            if (!OgrenciNoGecerli(txtOgrenciNo.Text.Trim())) return "Öğrenci no 5-12 haneli rakam olmalı";
+            if (!OgrenciNoGecerli(txtOgrenciNo.Text.Trim())) return Yoklama.Ortak.OgrenciNoKurali.Aciklama;
             if (txtAdSoyad.Text.Trim().Length < 3) return "Ad soyad girin";
             if (!chkRiza.Checked) return "Rıza metnini onaylayın";
             return null;
         }
 
+        /// <summary>
+        /// Numara kuralı API ile aynı yerden gelir (Yoklama.Ortak.OgrenciNoKurali): uzunluk değişirse
+        /// yalnızca orası değişir, kamera ve sunucu birbirinden farklı kural uygulamaz.
+        /// </summary>
         private static bool OgrenciNoGecerli(string no)
         {
-            if (no.Length < 5 || no.Length > 12) return false;
-            foreach (char c in no)
-                if (c < '0' || c > '9') return false; // char.IsDigit başka alfabelerin rakamlarını da kabul eder
-            return true;
+            return Yoklama.Ortak.OgrenciNoKurali.GecerliMi(no);
         }
 
         private void BtnBaslat_Click(object sender, EventArgs e)
