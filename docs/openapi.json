@@ -337,6 +337,54 @@
             "Bearer": [ ]
           }
         ]
+      },
+      "get": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Öğretmenin oturumları (en yeni başta). dersId verilirse yalnızca o ders; başkasının dersi için 404.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "OturumlariListele",
+        "parameters": [
+          {
+            "name": "dersId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OturumDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/oturumlar/{id}/bitir": {
@@ -774,6 +822,103 @@
         ]
       }
     },
+    "/api/raporlar/ders/{id}": {
+      "get": {
+        "tags": [
+          "Raporlar"
+        ],
+        "summary": "Dersin devam özeti: kapalı oturumlar, derse kayıtlı öğrenciler; gelmedi düzeltmesi devamsızlıktır.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DersRaporu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DersRaporOzetiDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/raporlar/ders/{id}/excel": {
+      "get": {
+        "tags": [
+          "Raporlar"
+        ],
+        "summary": "Ders raporu .xlsx. Dosya adı {DersKodu}_yoklama_{yyyy-MM-dd}.xlsx; tarih/saatler Türkiye saati.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DersRaporuExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/yoklama": {
       "post": {
         "tags": [
@@ -930,6 +1075,80 @@
         },
         "additionalProperties": false,
         "description": "Öğrenciyi derse ekleme (panel)."
+      },
+      "DersRaporOgrenciDto": {
+        "required": [
+          "adSoyad",
+          "devamsizlikSayisi",
+          "katildigiOturumSayisi",
+          "katilimYuzdesi",
+          "ogrenciId",
+          "ogrenciNo"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "katildigiOturumSayisi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "devamsizlikSayisi": {
+            "type": "integer",
+            "description": "ToplamOturumSayisi - KatildigiOturumSayisi.",
+            "format": "int32"
+          },
+          "katilimYuzdesi": {
+            "type": "number",
+            "description": "0-100, bir ondalık. Kapalı oturum yoksa 0.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DersRaporOzetiDto": {
+        "required": [
+          "dersAd",
+          "dersId",
+          "dersKod",
+          "ogrenciler",
+          "toplamOturumSayisi"
+        ],
+        "type": "object",
+        "properties": {
+          "dersId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dersKod": {
+            "type": "string"
+          },
+          "dersAd": {
+            "type": "string"
+          },
+          "toplamOturumSayisi": {
+            "type": "integer",
+            "description": "Dersin kapalı oturum sayısı.",
+            "format": "int32"
+          },
+          "ogrenciler": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DersRaporOgrenciDto"
+            },
+            "description": "Öğrenci numarasına göre sıralı."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Dersin devam özeti (GET /api/raporlar/ders/{id}). Yalnızca kapalı oturumlar ve şu an derse kayıtlı öğrenciler sayılır.\r\nGelmedi olarak düzeltilmiş kayıt (geldi=false) devamsızlıktır."
       },
       "ElleYoklamaDuzeltmeIstegi": {
         "required": [
@@ -1275,6 +1494,30 @@
         ],
         "type": "string",
         "description": "Yoklama oturumunun durumu. JSON'da \"acik\" / \"kapali\" olarak taşınır."
+      },
+      "OturumListesiDegistiOlayi": {
+        "required": [
+          "neden",
+          "oturumId"
+        ],
+        "type": "object",
+        "properties": {
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "neden": {
+            "enum": [
+              "ogrenci_silindi",
+              "dersten_cikarildi",
+              "derse_eklendi"
+            ],
+            "type": "string",
+            "description": "\"ogrenci_silindi\" | \"dersten_cikarildi\" | \"derse_eklendi\""
+          }
+        },
+        "additionalProperties": false,
+        "description": "SignalR \"OturumListesiDegisti\" olay yükü: açık oturumun öğrenci listesi değişti. Panel bu olayı alınca\r\nGET /api/oturumlar/{oturumId}/yoklama ile listeyi yeniden çeker."
       },
       "OturumYoklamaDto": {
         "required": [

@@ -100,8 +100,14 @@ internal sealed class ZorunluAlanFiltresi : ISchemaFilter
 /// <summary>SignalR olay yükü HTTP ucunda geçmediği için şemaya elle eklenir; K3 tipi buradan üretebilsin.</summary>
 internal sealed class HubOlaylariFiltresi : IDocumentFilter
 {
-    public void Apply(OpenApiDocument doc, DocumentFilterContext context) =>
+    public void Apply(OpenApiDocument doc, DocumentFilterContext context)
+    {
         context.SchemaGenerator.GenerateSchema(typeof(Dto.YoklamaAlindiOlayi), context.SchemaRepository);
+        context.SchemaGenerator.GenerateSchema(typeof(Dto.OturumListesiDegistiOlayi), context.SchemaRepository);
+
+        var neden = context.SchemaRepository.Schemas[nameof(Dto.OturumListesiDegistiOlayi)].Properties["neden"];
+        neden.Enum = Dto.ListeDegisimNedeni.Tumu.Select(n => (IOpenApiAny)new OpenApiString(n)).ToList();
+    }
 }
 
 /// <summary>Uçların yetki politikasına göre Swagger'da kilit (Bearer / cihaz anahtarı) gösterir.</summary>

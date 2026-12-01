@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Yoklama.Api.Dto;
 using Yoklama.Api.Hatalar;
+using Yoklama.Api.Hub;
 using Yoklama.Api.Uclar;
 using Yoklama.Api.Veri;
 using Yoklama.Ortak;
@@ -10,7 +11,8 @@ using Yoklama.Ortak;
 namespace Yoklama.Api.Servisler;
 
 /// <summary>Öğrenci kaydı (kamera) ve ders kayıtları (panel).</summary>
-public sealed partial class OgrenciServisi(YoklamaDbContext db, TimeProvider saat, ILogger<OgrenciServisi> logger)
+public sealed partial class OgrenciServisi(
+    YoklamaDbContext db, YoklamaBildirici bildirici, TimeProvider saat, ILogger<OgrenciServisi> logger)
 {
     public const int AdSoyadEnFazla = 100;
     public const int RizaSurumuEnFazla = 20;
@@ -86,10 +88,18 @@ public sealed partial class OgrenciServisi(YoklamaDbContext db, TimeProvider saa
     public async Task<Hata?> SilAsync(string ogrenciNo, CancellationToken ct)
     {
         var no = ogrenciNo.Trim();
+        // Silmeden önce: öğrencinin kayıtlı olduğu derslerin açık oturumları (sonra ders kaydı da silinmiş olur).
+        var acikOturumlar = await db.Oturumlar
+            .Where(o => o.Durum == OturumDurumu.Acik
+                        && db.DersOgrencileri.Any(x => x.DersId == o.DersId && x.Ogrenci.OgrenciNo == no))
+            .Select(o => o.Id)
+            .ToListAsync(ct);
+
         var silinen = await db.Ogrenciler.Where(o => o.OgrenciNo == no).ExecuteDeleteAsync(ct);
         if (silinen == 0) return OgrenciYok(no).Hata;
 
         logger.LogInformation("Öğrenci silindi (ders ve yoklama kayıtlarıyla birlikte): {OgrenciNo}", no);
+        await bildirici.ListeDegistiAsync(acikOturumlar, ListeDegisimNedeni.OgrenciSilindi);
         return null;
     }
 
@@ -135,8 +145,9 @@ public sealed partial class OgrenciServisi(YoklamaDbContext db, TimeProvider saa
         catch (DbUpdateException e) when (TekilIhlal.Mi(e))
         {
             logger.LogInformation(e, "Eşzamanlı ders kaydı: ders {DersId}, öğrenci {OgrenciNo}.", dersId, no);
-            return Sonuc<OgrenciDto>.Tamam(ogrenci.Dto());
+            return Sonuc<OgrenciDto>.Tamam(ogrenci.Dto()); // olayı ekleyen diğer istek gönderir
         }
+        await bildirici.ListeDegistiAsync(await AcikOturumlarAsync(dersId, ct), ListeDegisimNedeni.DerseEklendi);
         return Sonuc<OgrenciDto>.Tamam(ogrenci.Dto(), yeni: true);
     }
 
@@ -150,9 +161,14 @@ public sealed partial class OgrenciServisi(YoklamaDbContext db, TimeProvider saa
         if (!await db.ErisilebilirDersler(kullanici).AnyAsync(d => d.Id == dersId, ct))
             return Hata.Bulunamadi(SorunKodlari.DersBulunamadi, "Ders bulunamadı.");
 
-        await db.DersOgrencileri.Where(x => x.DersId == dersId && x.OgrenciId == ogrenciId).ExecuteDeleteAsync(ct);
+        var silinen = await db.DersOgrencileri.Where(x => x.DersId == dersId && x.OgrenciId == ogrenciId).ExecuteDeleteAsync(ct);
+        if (silinen > 0)
+            await bildirici.ListeDegistiAsync(await AcikOturumlarAsync(dersId, ct), ListeDegisimNedeni.DerstenCikarildi);
         return null;
     }
+
+    private Task<List<int>> AcikOturumlarAsync(int dersId, CancellationToken ct) =>
+        db.Oturumlar.Where(o => o.DersId == dersId && o.Durum == OturumDurumu.Acik).Select(o => o.Id).ToListAsync(ct);
 
     // ---------------------------------------------------------------- Doğrulama
 

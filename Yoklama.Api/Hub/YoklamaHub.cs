@@ -48,6 +48,7 @@ public sealed class YoklamaBildirici(IHubContext<YoklamaHub> hub, ILogger<Yoklam
 {
     public const string YoklamaAlindi = "YoklamaAlindi";
     public const string YoklamaGeriAlindi = "YoklamaGeriAlindi";
+    public const string OturumListesiDegisti = "OturumListesiDegisti";
 
     /// <summary>Kayıt geldi ise YoklamaAlindi, gelmedi ise YoklamaGeriAlindi gönderir.</summary>
     public async Task BildirAsync(YoklamaKaydiDto kayit)
@@ -61,6 +62,23 @@ public sealed class YoklamaBildirici(IHubContext<YoklamaHub> hub, ILogger<Yoklam
         catch (Exception hata)
         {
             logger.LogWarning(hata, "{Olay} bildirimi gönderilemedi (oturum {OturumId}).", ad, olay.OturumId);
+        }
+    }
+
+    /// <summary>Verilen açık oturumların gruplarına OturumListesiDegisti gönderir.</summary>
+    public async Task ListeDegistiAsync(IEnumerable<int> oturumIdleri, string neden)
+    {
+        foreach (var oturumId in oturumIdleri.Distinct())
+        {
+            try
+            {
+                await hub.Clients.Group(YoklamaHub.GrupAdi(oturumId))
+                    .SendAsync(OturumListesiDegisti, new OturumListesiDegistiOlayi(oturumId, neden));
+            }
+            catch (Exception hata)
+            {
+                logger.LogWarning(hata, "{Olay} bildirimi gönderilemedi (oturum {OturumId}).", OturumListesiDegisti, oturumId);
+            }
         }
     }
 }

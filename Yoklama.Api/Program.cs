@@ -22,6 +22,8 @@ builder.Services.AddSignalR().AddJsonProtocol(o => OrtakJson.Uygula(o.PayloadSer
 builder.Services.AddSingleton<YoklamaBildirici>();
 builder.Services.AddScoped<YoklamaServisi>();
 builder.Services.AddScoped<OgrenciServisi>();
+builder.Services.AddScoped<RaporServisi>();
+builder.Services.AddSingleton<ExcelServisi>();
 
 var app = builder.Build();
 
@@ -57,6 +59,7 @@ app.MapDersUclari();
 app.MapOturumUclari();
 app.MapYoklamaUclari();
 app.MapOgrenciUclari();
+app.MapRaporUclari();
 app.MapHub<YoklamaHub>(YoklamaHub.Yol).RequireAuthorization(Politikalar.Ogretmen);
 app.MapSpaYedegi();
 

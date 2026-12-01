@@ -64,3 +64,20 @@ public sealed record YoklamaAlindiOlayi(
     YoklamaKaynagi Kaynak,
     double? Mesafe,
     bool Geldi);
+
+/// <summary><see cref="OturumListesiDegistiOlayi.Neden"/> değerleri.</summary>
+public static class ListeDegisimNedeni
+{
+    public const string OgrenciSilindi = "ogrenci_silindi";
+    public const string DerstenCikarildi = "dersten_cikarildi";
+    public const string DerseEklendi = "derse_eklendi";
+
+    public static readonly string[] Tumu = [OgrenciSilindi, DerstenCikarildi, DerseEklendi];
+}
+
+/// <summary>
+/// SignalR "OturumListesiDegisti" olay yükü: açık oturumun öğrenci listesi değişti. Panel bu olayı alınca
+/// GET /api/oturumlar/{oturumId}/yoklama ile listeyi yeniden çeker.
+/// </summary>
+/// <param name="Neden">"ogrenci_silindi" | "dersten_cikarildi" | "derse_eklendi"</param>
+public sealed record OturumListesiDegistiOlayi(int OturumId, string Neden);

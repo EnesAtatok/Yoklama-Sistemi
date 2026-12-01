@@ -84,10 +84,10 @@ public class TestUygulamasi : WebApplicationFactory<Program>
         return giris!.Token;
     }
 
-    public async Task<HttpClient> OgretmenIstemcisiAsync(string eposta)
+    public async Task<HttpClient> OgretmenIstemcisiAsync(string eposta, string sifre = TestVerisi.Sifre)
     {
         var istemci = CreateClient();
-        istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAlAsync(eposta));
+        istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAlAsync(eposta, sifre));
         return istemci;
     }
 

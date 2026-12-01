@@ -118,4 +118,80 @@ public sealed class HubTestleri
         Assert.NotNull(hata);
         Assert.Contains("401", hata!.Message);
     }
+
+    // ---------------------------------------------------------------- OturumListesiDegisti
+
+    /// <summary>Ayşe'nin TST101 dersinde açık oturum ve o oturuma abone hub bağlantısı.</summary>
+    private static async Task<(int OturumId, HubConnection Hub, TaskCompletionSource<JsonElement> Olay)> ListeDinleAsync(TestUygulamasi u)
+    {
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        var oturum = await ayse.OturumAcAsync(TestVerisi.AyseDersId);
+        var hub = await u.HubBaglantisiAsync(await u.TokenAlAsync(TestVerisi.AyseEposta));
+        var olay = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hub.On<JsonElement>("OturumListesiDegisti", o => olay.TrySetResult(o));
+        await hub.InvokeAsync("OturumaAboneOl", oturum.Id);
+        return (oturum.Id, hub, olay);
+    }
+
+    [Fact]
+    public async Task Ogrenci_silinince_acik_oturuma_OturumListesiDegisti_ogrenci_silindi_gelir()
+    {
+        using var u = new TestUygulamasi();
+        var (oturumId, hub, olay) = await ListeDinleAsync(u);
+        await using var _ = hub;
+
+        await u.CihazIstemcisi().DeleteAsync($"/api/ogrenciler/{TestVerisi.RizaliOgrenciNo}");
+        var o = await olay.BekleAsync();
+
+        Assert.Equal(oturumId, o.GetProperty("oturumId").GetInt32());
+        Assert.Equal("ogrenci_silindi", o.GetProperty("neden").GetString());
+    }
+
+    [Fact]
+    public async Task Dersten_cikarilinca_acik_oturuma_OturumListesiDegisti_dersten_cikarildi_gelir()
+    {
+        using var u = new TestUygulamasi();
+        var (oturumId, hub, olay) = await ListeDinleAsync(u);
+        await using var _ = hub;
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+
+        await ayse.DeleteAsync($"/api/dersler/{TestVerisi.AyseDersId}/ogrenciler/{TestVerisi.RizasizOgrenciId}");
+        var o = await olay.BekleAsync();
+
+        Assert.Equal(oturumId, o.GetProperty("oturumId").GetInt32());
+        Assert.Equal("dersten_cikarildi", o.GetProperty("neden").GetString());
+    }
+
+    [Fact]
+    public async Task Derse_eklenince_acik_oturuma_OturumListesiDegisti_derse_eklendi_gelir()
+    {
+        using var u = new TestUygulamasi();
+        var (oturumId, hub, olay) = await ListeDinleAsync(u);
+        await using var _ = hub;
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+
+        await ayse.DerseEkleAsync(TestVerisi.AyseDersId, TestVerisi.BurakOgrencisiNo);
+        var o = await olay.BekleAsync();
+
+        Assert.Equal(oturumId, o.GetProperty("oturumId").GetInt32());
+        Assert.Equal("derse_eklendi", o.GetProperty("neden").GetString());
+    }
+
+    [Fact]
+    public async Task Degisiklik_olmayan_islem_ve_baska_ders_OturumListesiDegisti_gondermez()
+    {
+        using var u = new TestUygulamasi();
+        var (_, hub, olay) = await ListeDinleAsync(u);
+        await using var __ = hub;
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        var burak = await u.OgretmenIstemcisiAsync(TestVerisi.BurakEposta);
+        await burak.OturumAcAsync(TestVerisi.BurakDersId);
+
+        await ayse.DerseEkleAsync(TestVerisi.AyseDersId, TestVerisi.RizaliOgrenciNo);                       // zaten kayıtlı
+        await ayse.DeleteAsync($"/api/dersler/{TestVerisi.AyseDersId}/ogrenciler/{TestVerisi.BurakOgrencisiId}"); // derste değil
+        await u.CihazIstemcisi().DeleteAsync($"/api/ogrenciler/{TestVerisi.BurakOgrencisiNo}");             // Burak'ın dersi
+        await Task.Delay(300);
+
+        Assert.False(olay.Task.IsCompleted);
+    }
 }
