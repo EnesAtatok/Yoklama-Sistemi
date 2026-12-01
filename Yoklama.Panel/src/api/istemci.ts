@@ -113,7 +113,7 @@ function baslangicMockDbOlustur(): MockVeritabani {
   };
 }
 
-function mockDbOku(): MockVeritabani {
+export function mockDbOku(): MockVeritabani {
   try {
     const saklanan = localStorage.getItem(MOCK_DB_KEY);
     if (saklanan) {
@@ -144,11 +144,15 @@ export function mockOrnekOgretmenleriGetir(): Ogretmen[] {
   return db.ogretmenler.map(({ id, adSoyad, eposta }) => ({ id, adSoyad, eposta }));
 }
 
-async function apiIstek<T>(
+/**
+ * İsteği gönderir; başarılıysa ham yanıtı döner, değilse sunucunun hata mesajıyla Error fırlatır.
+ * Gövdeyi okumaz: JSON için apiIstek, dosya (Excel) indirme için K4'ün raporIstemci.ts'si kullanır.
+ */
+export async function apiYanitAl(
   yol: string,
   token: string | null,
   ayarlar: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const url = `${apiBaseUrlGetir()}${yol}`;
   const basliklar = new Headers(ayarlar.headers);
   if (!basliklar.has('Content-Type') && ayarlar.body) {
@@ -186,6 +190,16 @@ async function apiIstek<T>(
     }
     throw new Error(hataMesaji);
   }
+
+  return yanit;
+}
+
+export async function apiIstek<T>(
+  yol: string,
+  token: string | null,
+  ayarlar: RequestInit = {}
+): Promise<T> {
+  const yanit = await apiYanitAl(yol, token, ayarlar);
 
   if (yanit.status === 204) {
     return undefined as T;
