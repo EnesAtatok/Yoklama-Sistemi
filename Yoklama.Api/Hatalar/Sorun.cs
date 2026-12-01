@@ -16,6 +16,7 @@ public static class SorunKodlari
     public const string DersBulunamadi = "DERS_BULUNAMADI";
     public const string OturumBulunamadi = "OTURUM_BULUNAMADI";
     public const string OgrenciBulunamadi = "OGRENCI_BULUNAMADI";
+    public const string OgrenciNoKullanimda = "OGRENCI_NO_KULLANIMDA";
     public const string Cakisma = "CAKISMA";
     public const string AcikOturumVar = "ACIK_OTURUM_VAR";
     public const string OturumKapali = "OTURUM_KAPALI";

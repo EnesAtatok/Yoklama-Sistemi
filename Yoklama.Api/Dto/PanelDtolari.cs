@@ -19,3 +19,10 @@ public sealed record GirisYaniti(string Token, DateTime SonGecerlilik, OgretmenD
 public sealed record OgretmenDto(int Id, string AdSoyad, string Eposta);
 
 public sealed record DersDto(int Id, string Kod, string Ad, int OgretmenId);
+
+/// <summary>Öğrenciyi derse ekleme (panel).</summary>
+public sealed class DersOgrenciEkleIstegi
+{
+    /// <summary>Daha önce kamerada kaydedilmiş öğrencinin numarası.</summary>
+    public string OgrenciNo { get; set; } = "";
+}

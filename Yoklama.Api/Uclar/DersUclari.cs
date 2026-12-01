@@ -27,7 +27,40 @@ internal static class DersUclari
             .Produces<List<OgrenciDto>>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        g.MapPost("/{id:int}/ogrenciler", OgrenciEkle)
+            .RequireAuthorization(Politikalar.Ogretmen)
+            .WithName("DerseOgrenciEkle")
+            .WithSummary("Kayıtlı öğrenciyi derse ekler. Zaten kayıtlıysa 200.")
+            .Produces<OgrenciDto>(StatusCodes.Status201Created)
+            .Produces<OgrenciDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        g.MapDelete("/{id:int}/ogrenciler/{ogrenciId:int}", OgrenciCikar)
+            .RequireAuthorization(Politikalar.Ogretmen)
+            .WithName("DerstenOgrenciCikar")
+            .WithSummary("Öğrenciyi dersten çıkarır. Eski yoklama kayıtları silinmez ama yoklama listesinde ve raporlarda görünmez.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
+    }
+
+    private static async Task<IResult> OgrenciEkle(
+        int id, DersOgrenciEkleIstegi istek, ClaimsPrincipal kullanici, Servisler.OgrenciServisi s, CancellationToken ct)
+    {
+        var sonuc = await s.DerseEkleAsync(kullanici, id, istek.OgrenciNo, ct);
+        if (sonuc.Hata is not null) return sonuc.Hata.Yanit();
+        return sonuc.Yeni
+            ? TypedResults.Created($"/api/dersler/{id}/ogrenciler", sonuc.Deger)
+            : TypedResults.Ok(sonuc.Deger);
+    }
+
+    private static async Task<IResult> OgrenciCikar(
+        int id, int ogrenciId, ClaimsPrincipal kullanici, Servisler.OgrenciServisi s, CancellationToken ct)
+    {
+        var hata = await s.DerstenCikarAsync(kullanici, id, ogrenciId, ct);
+        return hata?.Yanit() ?? TypedResults.NoContent();
     }
 
     private static async Task<IResult> DersleriGetir(ClaimsPrincipal kullanici, YoklamaDbContext db, CancellationToken ct)

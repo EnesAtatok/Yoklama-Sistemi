@@ -55,6 +55,17 @@ public static class AyarDogrulayici
         }
     }
 
+    /// <summary>Swagger CLI'ın giriş derlemesinin adı (Swashbuckle.AspNetCore.Cli).</summary>
+    public const string SwaggerCliDerlemesi = "dotnet-swagger";
+
+    /// <summary>
+    /// Uygulama, openapi-uret.sh'deki Swagger CLI tarafından yalnızca şema üretmek için mi yükleniyor?
+    /// Bilerek yalnızca giriş derlemesinin adına bakar: hiçbir ayar, ayar dosyası ya da ortam değişkeni
+    /// başlangıç denetimini atlatamaz.
+    /// </summary>
+    public static bool BelgeUretimiMi(System.Reflection.Assembly? girisDerlemesi) =>
+        girisDerlemesi?.GetName().Name == SwaggerCliDerlemesi;
+
     private static (string? Jwt, HashSet<string> Cihazlar) GelistirmeDegerleriniOku(string kok)
     {
         var yol = Path.Combine(kok, GelistirmeDosyasi);

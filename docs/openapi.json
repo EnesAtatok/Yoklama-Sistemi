@@ -88,6 +88,137 @@
             "CihazAnahtari": [ ]
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Kayıtlı öğrenciyi derse ekler. Zaten kayıtlıysa 200.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DerseOgrenciEkle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DersOgrenciEkleIstegi"
+                  }
+                ],
+                "description": "Öğrenciyi derse ekleme (panel)."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dersler/{id}/ogrenciler/{ogrenciId}": {
+      "delete": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Öğrenciyi dersten çıkarır. Eski yoklama kayıtları silinmez ama yoklama listesinde ve raporlarda görünmez.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DerstenOgrenciCikar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ogrenciId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/auth/giris": {
@@ -416,6 +547,233 @@
         ]
       }
     },
+    "/api/ogrenciler": {
+      "post": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Yeni öğrenci. Aynı numara ve aynı ad soyad tekrar gelirse 200 ve mevcut kayıt; farklı ad soyadla 409 OGRENCI_NO_KULLANIMDA.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciKaydet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OgrenciKayitIstegi"
+                  }
+                ],
+                "description": "Kameranın yeni öğrenci kaydı (POST /api/ogrenciler). K4'ün WindowsFormsApp56.OgrenciKayitIstegi sınıfının yerini alır.\r\nTekrar gönderilebilir: aynı numara ve aynı ad soyad ile gelirse mevcut kayıt 200 ile döner."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ogrenciler/{ogrenciNo}": {
+      "get": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Numarayla öğrenci (kayıt ekranı: numara kayıtlı mı, ad soyad ne).",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciGetir",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Ad soyad ve rıza güncellemesi. Rıza verilince tarih sunucu saatinden yazılır; geri alınınca tarih ve sürüm boşalır.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciGuncelle",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OgrenciGuncellemeIstegi"
+                  }
+                ],
+                "description": "Öğrencinin adını ve rıza durumunu günceller (PUT /api/ogrenciler/{ogrenciNo}). Tüm alanlar gönderilir.\r\nRıza ilk kez verildiğinde ya da sürüm değiştiğinde rıza tarihi sunucu saatinden yazılır;\r\nrıza geri alınınca rıza tarihi ve sürümü boşalır."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Öğrenciyi, ders kayıtlarını ve tüm yoklama kayıtlarını siler (KVKK). Öğrenci yoksa 404: kamera bunu 'zaten silinmiş' sayabilir.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciSil",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
     "/api/yoklama": {
       "post": {
         "tags": [
@@ -558,6 +916,20 @@
           }
         },
         "additionalProperties": false
+      },
+      "DersOgrenciEkleIstegi": {
+        "required": [
+          "ogrenciNo"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Daha önce kamerada kaydedilmiş öğrencinin numarası."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğrenciyi derse ekleme (panel)."
       },
       "ElleYoklamaDuzeltmeIstegi": {
         "required": [
@@ -702,6 +1074,56 @@
         },
         "additionalProperties": false,
         "description": "Öğrenci bilgisi ve KVKK açık rıza durumu."
+      },
+      "OgrenciGuncellemeIstegi": {
+        "required": [
+          "adSoyad",
+          "rizaVerildi"
+        ],
+        "type": "object",
+        "properties": {
+          "adSoyad": {
+            "type": "string"
+          },
+          "rizaVerildi": {
+            "type": "boolean"
+          },
+          "rizaSurumu": {
+            "type": "string",
+            "description": "Yoklama.Ortak.OgrenciGuncellemeIstegi.RizaVerildi true ise zorunlu.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğrencinin adını ve rıza durumunu günceller (PUT /api/ogrenciler/{ogrenciNo}). Tüm alanlar gönderilir.\r\nRıza ilk kez verildiğinde ya da sürüm değiştiğinde rıza tarihi sunucu saatinden yazılır;\r\nrıza geri alınınca rıza tarihi ve sürümü boşalır."
+      },
+      "OgrenciKayitIstegi": {
+        "required": [
+          "adSoyad",
+          "ogrenciNo",
+          "rizaVerildi"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Öğrenci numarası (bkz. Yoklama.Ortak.OgrenciNoKurali)."
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "rizaVerildi": {
+            "type": "boolean",
+            "description": "Öğrenci KVKK açık rıza metnini onayladı mı. Rıza tarihi sunucu saatinden yazılır."
+          },
+          "rizaSurumu": {
+            "type": "string",
+            "description": "Onaylanan rıza metninin sürümü (K4: RizaMetni.Surum). Yoklama.Ortak.OgrenciKayitIstegi.RizaVerildi true ise zorunlu.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kameranın yeni öğrenci kaydı (POST /api/ogrenciler). K4'ün WindowsFormsApp56.OgrenciKayitIstegi sınıfının yerini alır.\r\nTekrar gönderilebilir: aynı numara ve aynı ad soyad ile gelirse mevcut kayıt 200 ile döner."
       },
       "OgrenciYoklamaSatiriDto": {
         "required": [

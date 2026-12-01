@@ -40,6 +40,28 @@ public static class TestYardimcilari
     public static Task<HttpResponseMessage> ElleDuzeltAsync(this HttpClient ogretmen, int oturumId, int ogrenciId, bool geldi) =>
         ogretmen.PutAsJsonAsync($"/api/oturumlar/{oturumId}/yoklama/{ogrenciId}", new { geldi, kaynak = "elle" });
 
+    public static Task<HttpResponseMessage> OgrenciKaydetAsync(
+        this HttpClient cihaz, string ogrenciNo, string adSoyad, bool rizaVerildi = true, string? rizaSurumu = "v1") =>
+        cihaz.PostAsJsonAsync("/api/ogrenciler", new OgrenciKayitIstegi
+        {
+            OgrenciNo = ogrenciNo,
+            AdSoyad = adSoyad,
+            RizaVerildi = rizaVerildi,
+            RizaSurumu = rizaSurumu
+        }, OrtakJson.Secenekler);
+
+    public static Task<HttpResponseMessage> OgrenciGuncelleAsync(
+        this HttpClient cihaz, string ogrenciNo, string adSoyad, bool rizaVerildi, string? rizaSurumu = "v1") =>
+        cihaz.PutAsJsonAsync($"/api/ogrenciler/{ogrenciNo}", new OgrenciGuncellemeIstegi
+        {
+            AdSoyad = adSoyad,
+            RizaVerildi = rizaVerildi,
+            RizaSurumu = rizaSurumu
+        }, OrtakJson.Secenekler);
+
+    public static Task<HttpResponseMessage> DerseEkleAsync(this HttpClient ogretmen, int dersId, string ogrenciNo) =>
+        ogretmen.PostAsJsonAsync($"/api/dersler/{dersId}/ogrenciler", new { ogrenciNo });
+
     public static async Task<T> OkuAsync<T>(this HttpResponseMessage yanit) =>
         (await yanit.Content.ReadFromJsonAsync<T>(OrtakJson.Secenekler))!;
 

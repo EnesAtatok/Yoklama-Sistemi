@@ -21,13 +21,13 @@ builder.Services.AddYoklamaSwagger();
 builder.Services.AddSignalR().AddJsonProtocol(o => OrtakJson.Uygula(o.PayloadSerializerOptions));
 builder.Services.AddSingleton<YoklamaBildirici>();
 builder.Services.AddScoped<YoklamaServisi>();
+builder.Services.AddScoped<OgrenciServisi>();
 
 var app = builder.Build();
 
 // openapi-uret.sh: Swagger CLI uygulamayı yalnızca şema üretmek için yükler; anahtar denetimi ve
-// veritabanı hazırlığı atlanır (sunucu açılmaz, istek karşılanmaz). Giriş derlemesi CLI değilse her zaman çalışır.
-var belgeUretimi = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "dotnet-swagger";
-if (!belgeUretimi)
+// veritabanı hazırlığı atlanır. Karar yalnızca giriş derlemesine bakar (ayar/ortam değişkeni ile tetiklenemez).
+if (!AyarDogrulayici.BelgeUretimiMi(System.Reflection.Assembly.GetEntryAssembly()))
 {
     // Gizli anahtarlar eksik ya da geliştirme değerindeyse (Development dışında) burada durur.
     AyarDogrulayici.Dogrula(app.Configuration, app.Environment);
@@ -56,6 +56,7 @@ app.MapAuthUclari();
 app.MapDersUclari();
 app.MapOturumUclari();
 app.MapYoklamaUclari();
+app.MapOgrenciUclari();
 app.MapHub<YoklamaHub>(YoklamaHub.Yol).RequireAuthorization(Politikalar.Ogretmen);
 app.MapSpaYedegi();
 
