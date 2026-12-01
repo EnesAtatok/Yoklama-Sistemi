@@ -1,0 +1,1793 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Yoklama API",
+    "description": "Yüz tanımalı yoklama sistemi sunucusu (K2). Panel uçları JWT, kamera uçları X-Cihaz-Anahtari başlığı ister. Zamanlar UTC, ISO 8601. Hatalar ProblemDetails + kod + mesaj.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/dersler": {
+      "get": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Giriş yapan öğretmenin dersleri.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DersleriGetir",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DersDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dersler/{id}/ogrenciler": {
+      "get": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Derse kayıtlı öğrenciler (rıza durumu dahil), öğrenci numarasına göre sıralı.",
+        "description": "Yetki: öğretmen (JWT) veya kamera (cihaz anahtarı).",
+        "operationId": "DersOgrencileriniGetir",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OgrenciDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          },
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Kayıtlı öğrenciyi derse ekler. Zaten kayıtlıysa 200.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DerseOgrenciEkle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DersOgrenciEkleIstegi"
+                  }
+                ],
+                "description": "Öğrenciyi derse ekleme (panel)."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dersler/{id}/ogrenciler/{ogrenciId}": {
+      "delete": {
+        "tags": [
+          "Dersler"
+        ],
+        "summary": "Öğrenciyi dersten çıkarır. Eski yoklama kayıtları silinmez ama yoklama listesinde ve raporlarda görünmez.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DerstenOgrenciCikar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ogrenciId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/giris": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "summary": "Öğretmen girişi; JWT döner.",
+        "operationId": "GirisYap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/GirisIstegi"
+                  }
+                ],
+                "description": "Öğretmen girişi."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GirisYaniti"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/oturumlar": {
+      "post": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Derste yoklama oturumu başlatır. Bir derste aynı anda tek açık oturum olur.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "OturumBaslat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OturumBaslatIstegi"
+                  }
+                ],
+                "description": "Oturum başlatma."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OturumDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Öğretmenin oturumları (en yeni başta). dersId verilirse yalnızca o ders; başkasının dersi için 404.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "OturumlariListele",
+        "parameters": [
+          {
+            "name": "dersId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OturumDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oturumlar/{id}/bitir": {
+      "post": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Oturumu kapatır. Zaten kapalıysa olduğu gibi döner.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "OturumBitir",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OturumDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oturumlar/aktif": {
+      "get": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Açık oturumlar (kamera hangi oturuma yazacağını buradan seçer).",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "AktifOturumlar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AktifOturumDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oturumlar/{id}/yoklama": {
+      "get": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Oturumun geldi/gelmedi listesi: derse kayıtlı tüm öğrenciler ve özet sayılar.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "OturumYoklamasi",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OturumYoklamaDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/oturumlar/{id}/yoklama/{ogrenciId}": {
+      "put": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Elle düzeltme: geldi/gelmedi işaretler. Kayıt silinmez; kaynak 'elle' olur, düzelten ve zamanı saklanır.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "ElleYoklamaDuzelt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "ogrenciId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ElleYoklamaDuzeltmeIstegi"
+                  }
+                ],
+                "description": "Elle yoklama düzeltmesi. Kaynak her zaman \"elle\" olur."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoklamaKaydiDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ogrenciler": {
+      "post": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Yeni öğrenci. Aynı numara ve aynı ad soyad tekrar gelirse 200 ve mevcut kayıt; farklı ad soyadla 409 OGRENCI_NO_KULLANIMDA.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciKaydet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OgrenciKayitIstegi"
+                  }
+                ],
+                "description": "Kameranın yeni öğrenci kaydı (POST /api/ogrenciler). K4'ün WindowsFormsApp56.OgrenciKayitIstegi sınıfının yerini alır.\r\nTekrar gönderilebilir: aynı numara ve aynı ad soyad ile gelirse mevcut kayıt 200 ile döner."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ogrenciler/{ogrenciNo}": {
+      "get": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Numarayla öğrenci (kayıt ekranı: numara kayıtlı mı, ad soyad ne).",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciGetir",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Ad soyad ve rıza güncellemesi. Rıza verilince tarih sunucu saatinden yazılır; geri alınınca tarih ve sürüm boşalır.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciGuncelle",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OgrenciGuncellemeIstegi"
+                  }
+                ],
+                "description": "Öğrencinin adını ve rıza durumunu günceller (PUT /api/ogrenciler/{ogrenciNo}). Tüm alanlar gönderilir.\r\nRıza ilk kez verildiğinde ya da sürüm değiştiğinde rıza tarihi sunucu saatinden yazılır;\r\nrıza geri alınınca rıza tarihi ve sürümü boşalır."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OgrenciDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Öğrenciler"
+        ],
+        "summary": "Öğrenciyi, ders kayıtlarını ve tüm yoklama kayıtlarını siler (KVKK). Öğrenci yoksa 404: kamera bunu 'zaten silinmiş' sayabilir.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "OgrenciSil",
+        "parameters": [
+          {
+            "name": "ogrenciNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
+    "/api/raporlar/ders/{id}": {
+      "get": {
+        "tags": [
+          "Raporlar"
+        ],
+        "summary": "Dersin devam özeti: kapalı oturumlar, derse kayıtlı öğrenciler; gelmedi düzeltmesi devamsızlıktır.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DersRaporu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DersRaporOzetiDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/raporlar/ders/{id}/excel": {
+      "get": {
+        "tags": [
+          "Raporlar"
+        ],
+        "summary": "Ders raporu .xlsx. Dosya adı {DersKodu}_yoklama_{yyyy-MM-dd}.xlsx; tarih/saatler Türkiye saati.",
+        "description": "Yetki: öğretmen (JWT).",
+        "operationId": "DersRaporuExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/yoklama": {
+      "post": {
+        "tags": [
+          "Yoklama"
+        ],
+        "summary": "Kameranın tanıdığı öğrenciyi kaydeder. İlk kayıtta 201, aynı kayıt tekrar gelirse 200 ve mevcut kayıt.",
+        "description": "Ret kodları (kalıcı, kuyruktan atılmalı): 404 OTURUM_BULUNAMADI / OGRENCI_BULUNAMADI, 422 DERSE_KAYITLI_DEGIL / RIZA_YOK / OTURUM_KAPALI / ZAMAN_GECERSIZ, 400 GECERSIZ_ISTEK. 5xx ve ağ hataları tekrar denenmeli.\n\nYetki: kamera (cihaz anahtarı).",
+        "operationId": "YoklamaGonder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/YoklamaGonderIstegi"
+                  }
+                ],
+                "description": "Kameranın tanıdığı öğrenciyi bildirmesi (POST /api/yoklama).\r\nAynı istek tekrar gönderilebilir (çevrimdışı kuyruk): ikinci gönderimde mevcut kayıt döner."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoklamaKaydiDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoklamaKaydiDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AktifOturumDto": {
+        "required": [
+          "baslangic",
+          "dersAd",
+          "dersId",
+          "dersKod",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dersId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dersKod": {
+            "type": "string"
+          },
+          "dersAd": {
+            "type": "string"
+          },
+          "baslangic": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kameranın göreceği açık oturum (GET /api/oturumlar/aktif)."
+      },
+      "DersDto": {
+        "required": [
+          "ad",
+          "id",
+          "kod",
+          "ogretmenId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kod": {
+            "type": "string"
+          },
+          "ad": {
+            "type": "string"
+          },
+          "ogretmenId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DersOgrenciEkleIstegi": {
+        "required": [
+          "ogrenciNo"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Daha önce kamerada kaydedilmiş öğrencinin numarası."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğrenciyi derse ekleme (panel)."
+      },
+      "DersRaporOgrenciDto": {
+        "required": [
+          "adSoyad",
+          "devamsizlikSayisi",
+          "katildigiOturumSayisi",
+          "katilimYuzdesi",
+          "ogrenciId",
+          "ogrenciNo"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "katildigiOturumSayisi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "devamsizlikSayisi": {
+            "type": "integer",
+            "description": "ToplamOturumSayisi - KatildigiOturumSayisi.",
+            "format": "int32"
+          },
+          "katilimYuzdesi": {
+            "type": "number",
+            "description": "0-100, bir ondalık. Kapalı oturum yoksa 0.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DersRaporOzetiDto": {
+        "required": [
+          "dersAd",
+          "dersId",
+          "dersKod",
+          "ogrenciler",
+          "toplamOturumSayisi"
+        ],
+        "type": "object",
+        "properties": {
+          "dersId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dersKod": {
+            "type": "string"
+          },
+          "dersAd": {
+            "type": "string"
+          },
+          "toplamOturumSayisi": {
+            "type": "integer",
+            "description": "Dersin kapalı oturum sayısı.",
+            "format": "int32"
+          },
+          "ogrenciler": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DersRaporOgrenciDto"
+            },
+            "description": "Öğrenci numarasına göre sıralı."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Dersin devam özeti (GET /api/raporlar/ders/{id}). Yalnızca kapalı oturumlar ve şu an derse kayıtlı öğrenciler sayılır.\r\nGelmedi olarak düzeltilmiş kayıt (geldi=false) devamsızlıktır."
+      },
+      "ElleYoklamaDuzeltmeIstegi": {
+        "required": [
+          "geldi"
+        ],
+        "type": "object",
+        "properties": {
+          "geldi": {
+            "type": "boolean",
+            "description": "true: geldi olarak işaretle. false: gelmedi olarak işaretle (kayıt silinmez)."
+          },
+          "kaynak": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/YoklamaKaynagi"
+              }
+            ],
+            "description": "Panelin gönderdiği alan; yok sayılır.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Elle yoklama düzeltmesi. Kaynak her zaman \"elle\" olur."
+      },
+      "GirisIstegi": {
+        "required": [
+          "eposta",
+          "sifre"
+        ],
+        "type": "object",
+        "properties": {
+          "eposta": {
+            "type": "string",
+            "description": "E-posta (büyük/küçük harf fark etmez)."
+          },
+          "sifre": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğretmen girişi."
+      },
+      "GirisYaniti": {
+        "required": [
+          "ogretmen",
+          "sonGecerlilik",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT. Panel uçlarında \"Authorization: Bearer {token}\", hub'da access_token sorgu parametresi."
+          },
+          "sonGecerlilik": {
+            "type": "string",
+            "description": "Token'ın geçerliliğinin bittiği an (UTC).",
+            "format": "date-time"
+          },
+          "ogretmen": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OgretmenDto"
+              }
+            ],
+            "description": "Giriş yapan öğretmen."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Başarılı giriş yanıtı."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": { }
+      },
+      "OgrenciDto": {
+        "required": [
+          "adSoyad",
+          "id",
+          "ogrenciNo",
+          "rizaSurumu",
+          "rizaTarihi"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Veritabanı kimliği.",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Öğrenci numarası (bkz. Yoklama.Ortak.OgrenciNoKurali)."
+          },
+          "adSoyad": {
+            "type": "string",
+            "description": "Ad soyad."
+          },
+          "rizaTarihi": {
+            "type": "string",
+            "description": "Açık rıza tarihi (UTC, ISO 8601). Rıza vermeyen öğrencide null.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rizaSurumu": {
+            "type": "string",
+            "description": "Onaylanan rıza metninin sürümü (ör. \"v1\"). Bilinmiyorsa null.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğrenci bilgisi ve KVKK açık rıza durumu."
+      },
+      "OgrenciGuncellemeIstegi": {
+        "required": [
+          "adSoyad",
+          "rizaVerildi"
+        ],
+        "type": "object",
+        "properties": {
+          "adSoyad": {
+            "type": "string"
+          },
+          "rizaVerildi": {
+            "type": "boolean"
+          },
+          "rizaSurumu": {
+            "type": "string",
+            "description": "Yoklama.Ortak.OgrenciGuncellemeIstegi.RizaVerildi true ise zorunlu.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Öğrencinin adını ve rıza durumunu günceller (PUT /api/ogrenciler/{ogrenciNo}). Tüm alanlar gönderilir.\r\nRıza ilk kez verildiğinde ya da sürüm değiştiğinde rıza tarihi sunucu saatinden yazılır;\r\nrıza geri alınınca rıza tarihi ve sürümü boşalır."
+      },
+      "OgrenciKayitIstegi": {
+        "required": [
+          "adSoyad",
+          "ogrenciNo",
+          "rizaVerildi"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Öğrenci numarası (bkz. Yoklama.Ortak.OgrenciNoKurali)."
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "rizaVerildi": {
+            "type": "boolean",
+            "description": "Öğrenci KVKK açık rıza metnini onayladı mı. Rıza tarihi sunucu saatinden yazılır."
+          },
+          "rizaSurumu": {
+            "type": "string",
+            "description": "Onaylanan rıza metninin sürümü (K4: RizaMetni.Surum). Yoklama.Ortak.OgrenciKayitIstegi.RizaVerildi true ise zorunlu.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kameranın yeni öğrenci kaydı (POST /api/ogrenciler). K4'ün WindowsFormsApp56.OgrenciKayitIstegi sınıfının yerini alır.\r\nTekrar gönderilebilir: aynı numara ve aynı ad soyad ile gelirse mevcut kayıt 200 ile döner."
+      },
+      "OgrenciYoklamaSatiriDto": {
+        "required": [
+          "adSoyad",
+          "duzeltenOgretmenId",
+          "duzeltmeZamani",
+          "geldi",
+          "kaynak",
+          "mesafe",
+          "ogrenciId",
+          "ogrenciNo",
+          "rizaTarihi",
+          "zaman"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "rizaTarihi": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "geldi": {
+            "type": "boolean",
+            "description": "Kayıt yoksa ya da öğretmen \"gelmedi\" olarak düzelttiyse false."
+          },
+          "zaman": {
+            "type": "string",
+            "description": "Kaydın zamanı; kayıt yoksa null.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "kaynak": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/YoklamaKaynagi"
+              }
+            ],
+            "description": "Kaydın kaynağı; kayıt yoksa null.",
+            "nullable": true
+          },
+          "mesafe": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "duzeltenOgretmenId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "duzeltmeZamani": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bir öğrencinin oturumdaki durumu."
+      },
+      "OgretmenDto": {
+        "required": [
+          "adSoyad",
+          "eposta",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "eposta": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OturumBaslatIstegi": {
+        "required": [
+          "dersId"
+        ],
+        "type": "object",
+        "properties": {
+          "dersId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Oturum başlatma."
+      },
+      "OturumDto": {
+        "required": [
+          "baslangic",
+          "bitis",
+          "dersId",
+          "durum",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dersId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baslangic": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bitis": {
+            "type": "string",
+            "description": "Oturum açıkken null.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "durum": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OturumDurumu"
+              }
+            ],
+            "description": "Yoklama oturumunun durumu. JSON'da \"acik\" / \"kapali\" olarak taşınır."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yoklama oturumu."
+      },
+      "OturumDurumu": {
+        "enum": [
+          "acik",
+          "kapali"
+        ],
+        "type": "string",
+        "description": "Yoklama oturumunun durumu. JSON'da \"acik\" / \"kapali\" olarak taşınır."
+      },
+      "OturumListesiDegistiOlayi": {
+        "required": [
+          "neden",
+          "oturumId"
+        ],
+        "type": "object",
+        "properties": {
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "neden": {
+            "enum": [
+              "ogrenci_silindi",
+              "dersten_cikarildi",
+              "derse_eklendi"
+            ],
+            "type": "string",
+            "description": "\"ogrenci_silindi\" | \"dersten_cikarildi\" | \"derse_eklendi\""
+          }
+        },
+        "additionalProperties": false,
+        "description": "SignalR \"OturumListesiDegisti\" olay yükü: açık oturumun öğrenci listesi değişti. Panel bu olayı alınca\r\nGET /api/oturumlar/{oturumId}/yoklama ile listeyi yeniden çeker."
+      },
+      "OturumYoklamaDto": {
+        "required": [
+          "ders",
+          "elleSayisi",
+          "gelenSayisi",
+          "kameraSayisi",
+          "katilimYuzdesi",
+          "ogrenciler",
+          "oturum",
+          "toplamOgrenci"
+        ],
+        "type": "object",
+        "properties": {
+          "oturum": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OturumDto"
+              }
+            ],
+            "description": "Yoklama oturumu."
+          },
+          "ders": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DersDto"
+              }
+            ]
+          },
+          "ogrenciler": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OgrenciYoklamaSatiriDto"
+            },
+            "description": "Derse kayıtlı tüm öğrenciler, öğrenci numarasına göre sıralı."
+          },
+          "toplamOgrenci": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gelenSayisi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "elleSayisi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kameraSayisi": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "katilimYuzdesi": {
+            "type": "number",
+            "description": "0-100, bir ondalık.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Oturumun geldi/gelmedi listesi ve özeti (GET /api/oturumlar/{id}/yoklama)."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": { }
+      },
+      "YoklamaAlindiOlayi": {
+        "required": [
+          "adSoyad",
+          "geldi",
+          "id",
+          "kaynak",
+          "mesafe",
+          "ogrenciId",
+          "ogrenciNo",
+          "oturumId",
+          "zaman"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "zaman": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kaynak": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/YoklamaKaynagi"
+              }
+            ],
+            "description": "Yoklama kaydının kaynağı. JSON'da \"kamera\" / \"elle\" olarak taşınır."
+          },
+          "mesafe": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "geldi": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "description": "SignalR /hub/yoklama olay yükü. \"YoklamaAlindi\" (geldi=true) ve \"YoklamaGeriAlindi\" (geldi=false)\r\nolayları bu biçimi taşır."
+      },
+      "YoklamaGonderIstegi": {
+        "required": [
+          "ogrenciNo",
+          "oturumId"
+        ],
+        "type": "object",
+        "properties": {
+          "oturumId": {
+            "type": "integer",
+            "description": "Oturum. Çevrimdışı kuyrukta, kaydın alındığı oturumun kimliği saklanmalı.",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string",
+            "description": "Tanınan öğrencinin numarası (bkz. Yoklama.Ortak.OgrenciNoKurali)."
+          },
+          "zaman": {
+            "type": "string",
+            "description": "Tanıma anı. Boşsa sunucu saati. Çevrimdışı kuyrukta gerçek tanıma anı gönderilmeli.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mesafe": {
+            "type": "number",
+            "description": "Tanıma modelinin uzaklık değeri (LBPH: küçük = daha emin).",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kameranın tanıdığı öğrenciyi bildirmesi (POST /api/yoklama).\r\nAynı istek tekrar gönderilebilir (çevrimdışı kuyruk): ikinci gönderimde mevcut kayıt döner."
+      },
+      "YoklamaKaydiDto": {
+        "required": [
+          "adSoyad",
+          "duzeltenOgretmenId",
+          "duzeltmeZamani",
+          "geldi",
+          "id",
+          "kaynak",
+          "mesafe",
+          "ogrenciId",
+          "ogrenciNo",
+          "oturumId",
+          "zaman"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "zaman": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kaynak": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/YoklamaKaynagi"
+              }
+            ],
+            "description": "Yoklama kaydının kaynağı. JSON'da \"kamera\" / \"elle\" olarak taşınır."
+          },
+          "mesafe": {
+            "type": "number",
+            "description": "Kamera kaydında tanıma uzaklığı. Elle oluşturulan kayıtta null.",
+            "format": "double",
+            "nullable": true
+          },
+          "geldi": {
+            "type": "boolean",
+            "description": "false: öğretmen kaydı \"gelmedi\" olarak düzeltti (kayıt silinmez)."
+          },
+          "duzeltenOgretmenId": {
+            "type": "integer",
+            "description": "Son elle düzeltmeyi yapan öğretmen; düzeltme yoksa null.",
+            "format": "int32",
+            "nullable": true
+          },
+          "duzeltmeZamani": {
+            "type": "string",
+            "description": "Son elle düzeltmenin zamanı; düzeltme yoksa null.",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Tek bir yoklama kaydı."
+      },
+      "YoklamaKaynagi": {
+        "enum": [
+          "kamera",
+          "elle"
+        ],
+        "type": "string",
+        "description": "Yoklama kaydının kaynağı. JSON'da \"kamera\" / \"elle\" olarak taşınır."
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "POST /api/auth/giris yanıtındaki token. Yalnızca token'ı yapıştırın, 'Bearer ' yazmayın.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "CihazAnahtari": {
+        "type": "apiKey",
+        "description": "Kamera cihaz anahtarı.",
+        "name": "X-Cihaz-Anahtari",
+        "in": "header"
+      }
+    }
+  }
+}

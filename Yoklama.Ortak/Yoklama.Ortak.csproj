@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Kamera (Yoklama.Kamera / WindowsFormsApp56, net8.0-windows) ile API'nin (net8.0) ortak kullandığı tipler.
+    Hedef bilerek net8.0: Windows'a bağımlı hiçbir şey buraya girmez.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Yoklama.Ortak</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+</Project>

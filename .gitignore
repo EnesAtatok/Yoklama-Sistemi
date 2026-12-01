@@ -10,3 +10,12 @@ obj/
 
 # Kayıtlı yüz fotoğrafları (kişisel veri - GitHub'a yüklenmez)
 TrainedFaces/
+
+# Yoklama.Api (K2): veritabanı dosyaları ve panel derlemesi repoya girmez
+*.db
+*.db-shm
+*.db-wal
+Yoklama.Api/wwwroot/*
+!Yoklama.Api/wwwroot/.gitkeep
+appsettings.*.local.json
+TestResults/
