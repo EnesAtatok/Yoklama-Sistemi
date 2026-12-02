@@ -11,34 +11,56 @@ namespace WindowsFormsApp56
 {
     public class Form1 : Form
     {
-        private readonly PictureBox pictureBox = new PictureBox();
-        private readonly TextBox txtName = new TextBox();
+        // Kamera ve tanıma
+        private readonly KameraGoruntusu kamera = new KameraGoruntusu();
         private readonly Button btnCamera = new Button();
-        private readonly Button btnSave = new Button();
-        private readonly Button btnTrain = new Button();
-        private readonly CheckBox chkRecognize = new CheckBox();
-        private readonly Button btnOgrenciKaydi = new Button();
-        private readonly CheckBox chkTestModu = new CheckBox();
-        private readonly NumericUpDown numEsik = new NumericUpDown();
-        private readonly Label lblStatus = new Label();
+        private readonly AnahtarDugme chkRecognize = new AnahtarDugme();
+        private readonly Label lblYuzBilgi = new Label();
         private readonly Timer timer = new Timer();
+
+        // Başlık: rozetler ve ekran düğmeleri
+        private readonly Rozet rozetSunucu = new Rozet();
+        private readonly Rozet rozetOturum = new Rozet();
+        private readonly Button btnOgrenciKaydi = new Button();
+        private readonly Button btnAyarlar = new Button();
+
+        // Ayarlar penceresindekiler (ilk açılışta kurulur, kapatınca gizlenir)
+        private readonly Button btnTrain = new Button();
+        private readonly AnahtarDugme chkTestModu = new AnahtarDugme();
+        private readonly NumericUpDown numEsik = new NumericUpDown();
+        private readonly ListBox lstGonderimler = new ListBox();
+        private Form _ayarlar;
+
+        // Alt durum çubuğu
+        private readonly Label lblStatus = new Label();
+        private readonly Label lblKayitliYuz = new Label();
 
         // Yoklama (sunucu)
         private readonly ComboBox cmbOturum = new ComboBox();
         private readonly Button btnOturumYenile = new Button();
-        private readonly CheckBox chkYoklamaGonder = new CheckBox();
+        private readonly AnahtarDugme chkYoklamaGonder = new AnahtarDugme();
         private readonly Label lblSunucu = new Label();
-        private readonly ListBox lstGonderimler = new ListBox();
         private readonly Timer gonderimTimer = new Timer();
+        private readonly Timer oturumTimer = new Timer();
         private YoklamaIstemcisi _istemci;
         private YoklamaGonderici _gonderici;
         private GidenKutusu _kutu;
         private bool _anahtarUyarisiGosterildi;
         private bool _beklemeYazildi;
 
+        // Sayaç ve son gelenler (seçili oturum için, bu kameradan gelenler)
+        private readonly Label lblGelen = new Label();
+        private readonly Label lblToplam = new Label();
+        private readonly Label lblYuzde = new Label();
+        private readonly IlerlemeCubugu ilerleme = new IlerlemeCubugu();
+        private readonly SonGelenListesi lstSonGelenler = new SonGelenListesi();
+        private readonly Label lblBos = new Label();
+        private readonly HashSet<string> _gelenler = new HashSet<string>();
+        private int? _sayacOturumId;
+        private int? _toplam;
+
         private VideoCapture _capture;
         private BusinessRecognition _recognition;
-        private Mat _lastFace;
         private IOgrenciServisi _ogrenciServisi;
         private Dictionary<string, string> _adlar = new Dictionary<string, string>();
 
@@ -51,122 +73,377 @@ namespace WindowsFormsApp56
             timer.Tick += Timer_Tick;
             gonderimTimer.Interval = 1000;
             gonderimTimer.Tick += GonderimTimer_Tick;
+            // Öğretmen oturumu kapatıp yenisini açınca kamera eski oturumda kalmasın:
+            // liste düzenli yenilenir, seçili oturum kapandıysa ve tek açık oturum varsa o seçilir.
+            oturumTimer.Interval = 20000;
+            oturumTimer.Tick += async (s, e) =>
+            {
+                if (btnOturumYenile.Enabled && !cmbOturum.DroppedDown) await OturumlariYenileAsync(sessiz: true);
+            };
         }
 
         private void BuildUi()
         {
-            Text = "Yüz Tanıma";
-            ClientSize = new Size(1150, 520);
+            // Yerleşim: üstte başlık (logo, durum rozetleri, Öğrenciler / Ayarlar), solda kamera,
+            // sağda ders oturumu, sayaç ve son gelenler kartları, altta durum çubuğu.
+            // Eğitim, test modu, eşik ve gönderim kaydı "Ayarlar" penceresinde.
+            // Eski "Kişi adı / Yüzü Kaydet" alanları kaldırıldı: rıza almadan ve isimle yüz kaydediyordu (KVKK).
+            // Öğrenci kaydı yalnızca "Öğrenciler" ekranından, rıza onayıyla yapılır.
+            Text = "Yoklama Sistemi - Kamera";
+            Font = Tema.YaziNormal; // kontroller eklenmeden önce: hepsi bu yazı tipini alır
+            ClientSize = new Size(1148, 704);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
 
-            pictureBox.Location = new Point(12, 12);
-            pictureBox.Size = new Size(640, 480);
-            pictureBox.SizeMode = PictureBoxSizeMode.Zoom;
-            pictureBox.BackColor = Color.Black;
-
-            var lblName = new Label { Text = "Kişi adı:", Location = new Point(670, 14), AutoSize = true };
-            txtName.Location = new Point(670, 36);
-            txtName.Width = 210;
+            // --- Kamera
+            kamera.Location = new Point(16, 68);
+            kamera.Size = new Size(720, 540);
 
             btnCamera.Text = "Kamerayı Başlat";
-            btnCamera.Location = new Point(670, 76);
-            btnCamera.Size = new Size(210, 34);
+            btnCamera.Location = new Point(16, 620);
+            btnCamera.Size = new Size(190, 40);
             btnCamera.Click += BtnCamera_Click;
 
-            btnSave.Text = "Yüzü Kaydet";
-            btnSave.Location = new Point(670, 120);
-            btnSave.Size = new Size(210, 34);
-            btnSave.Click += BtnSave_Click;
+            chkRecognize.Text = "Yüz tanıma";
+            chkRecognize.Location = new Point(226, 626);
+            chkRecognize.Size = new Size(150, 28);
 
-            btnTrain.Text = "Eğit";
-            btnTrain.Location = new Point(670, 164);
-            btnTrain.Size = new Size(210, 34);
-            btnTrain.Click += BtnTrain_Click;
+            lblYuzBilgi.Location = new Point(400, 620);
+            lblYuzBilgi.Size = new Size(336, 40);
+            lblYuzBilgi.TextAlign = ContentAlignment.MiddleRight;
+            lblYuzBilgi.ForeColor = Tema.SolukMetin;
 
-            chkRecognize.Text = "Tanımayı aç";
-            chkRecognize.Location = new Point(670, 212);
-            chkRecognize.AutoSize = true;
-
-            btnOgrenciKaydi.Text = "Öğrenciler (kayıt / silme)";
-            btnOgrenciKaydi.Location = new Point(670, 244);
-            btnOgrenciKaydi.Size = new Size(210, 34);
-            btnOgrenciKaydi.Click += BtnOgrenciKaydi_Click;
-
-            chkTestModu.Text = "Test modu (no ve uzaklık)";
-            chkTestModu.Location = new Point(670, 288);
-            chkTestModu.AutoSize = true;
+            // Ayarlar penceresindeki kontroller (pencere ilk açılışta kurulur, değerler hemen kullanılır)
             chkTestModu.CheckedChanged += (s, e) =>
             {
                 if (_recognition != null) _recognition.TestModu = chkTestModu.Checked;
             };
-
-            var lblEsik = new Label { Text = "Eşik (uzaklık):", Location = new Point(670, 320), AutoSize = true };
-            numEsik.Location = new Point(790, 316);
-            numEsik.Width = 90;
             numEsik.Minimum = 1;
             numEsik.Maximum = 300;
             numEsik.Value = 80;
             numEsik.ValueChanged += (s, e) =>
             {
                 if (_recognition != null) _recognition.Classifier.Threshold = (double)numEsik.Value;
+                kamera.SagUstBilgi = "Eşik " + numEsik.Value;
             };
-
-            lblStatus.Location = new Point(670, 352);
-            lblStatus.Size = new Size(210, 138);
+            btnTrain.Text = "Modeli Yeniden Eğit";
+            btnTrain.Click += BtnTrain_Click;
+            lstGonderimler.HorizontalScrollbar = true;
+            kamera.SagUstBilgi = "Eşik " + numEsik.Value;
 
             Controls.AddRange(new Control[]
             {
-                pictureBox, lblName, txtName, btnCamera, btnSave, btnTrain, chkRecognize,
-                btnOgrenciKaydi, chkTestModu, lblEsik, numEsik, lblStatus, YoklamaBolumunuOlustur()
+                kamera, btnCamera, chkRecognize, lblYuzBilgi,
+                OturumKartiniOlustur(), SayacKartiniOlustur(), SonGelenlerKartiniOlustur(),
+                DurumCubugunuOlustur(), BaslikOlustur()
             });
+
+            Tema.Birincil(btnCamera);
+            Tema.Uygula(this);
+            SayaciGoster();
+            RozetleriGuncelle();
         }
 
-        private GroupBox YoklamaBolumunuOlustur()
+        private Panel BaslikOlustur()
         {
-            var grp = new GroupBox { Text = "Yoklama (sunucu)", Location = new Point(895, 8), Size = new Size(243, 500) };
+            var baslik = Tema.BaslikCubugu("Yoklama Sistemi", "Kamera istasyonu · yüz tanımalı yoklama");
 
-            var lblOturum = new Label { Text = "Açık oturum:", Location = new Point(10, 22), AutoSize = true };
-            cmbOturum.Location = new Point(10, 42);
-            cmbOturum.Width = 222;
+            btnOgrenciKaydi.Text = "Öğrenciler";
+            btnOgrenciKaydi.Size = new Size(110, 32);
+            btnOgrenciKaydi.Click += BtnOgrenciKaydi_Click;
+
+            btnAyarlar.Text = "Ayarlar";
+            btnAyarlar.Size = new Size(90, 32);
+            btnAyarlar.Click += (s, e) => AyarlariGoster();
+
+            // Sağdan sola: Ayarlar, Öğrenciler, sunucu rozeti, oturum rozeti
+            var sag = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Size = new Size(720, 52),
+                Location = new Point(ClientSize.Width - 16 - 720, 0),
+                Padding = new Padding(0, 9, 0, 0),
+                BackColor = Tema.Kart
+            };
+            btnAyarlar.Margin = new Padding(8, 1, 0, 0);
+            btnOgrenciKaydi.Margin = new Padding(8, 1, 0, 0);
+            rozetSunucu.Margin = new Padding(14, 4, 0, 0);
+            rozetOturum.Margin = new Padding(8, 4, 0, 0);
+            sag.Controls.AddRange(new Control[] { btnAyarlar, btnOgrenciKaydi, rozetSunucu, rozetOturum });
+            baslik.Controls.Add(sag);
+            return baslik;
+        }
+
+        private Kart OturumKartiniOlustur()
+        {
+            var kart = new Kart { Baslik = "DERS OTURUMU", Location = new Point(752, 68), Size = new Size(380, 150) };
+
+            cmbOturum.Location = new Point(14, 32);
+            cmbOturum.Width = 268;
             cmbOturum.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbOturum.DropDownWidth = 380; // ders adları kutudan uzun
+            cmbOturum.FlatStyle = FlatStyle.Flat;
+            cmbOturum.DropDownWidth = 400; // ders adları kutudan uzun
             cmbOturum.SelectedIndexChanged += (s, e) => SeciliOturumuUygula();
 
-            btnOturumYenile.Text = "Oturumları Yenile";
-            btnOturumYenile.Location = new Point(10, 72);
-            btnOturumYenile.Size = new Size(222, 30);
+            btnOturumYenile.Text = "Yenile";
+            btnOturumYenile.Location = new Point(290, 31);
+            btnOturumYenile.Size = new Size(76, 27);
             btnOturumYenile.Click += async (s, e) => await OturumlariYenileAsync();
 
             chkYoklamaGonder.Text = "Tanınanları yoklamaya gönder";
-            chkYoklamaGonder.Location = new Point(10, 112);
-            chkYoklamaGonder.AutoSize = true;
+            chkYoklamaGonder.Location = new Point(14, 70);
+            chkYoklamaGonder.Size = new Size(352, 28);
             chkYoklamaGonder.CheckedChanged += (s, e) =>
             {
                 if (chkYoklamaGonder.Checked) chkRecognize.Checked = true; // tanıma kapalıyken gönderecek bir şey olmaz
                 SeciliOturumuUygula();
             };
 
-            lblSunucu.Location = new Point(10, 140);
-            lblSunucu.Size = new Size(222, 48);
+            lblSunucu.Location = new Point(14, 104);
+            lblSunucu.Size = new Size(352, 38);
+            lblSunucu.Font = Tema.YaziKucuk;
+            lblSunucu.ForeColor = Tema.SolukMetin;
 
-            var lblGonderim = new Label { Text = "Gönderimler (en yeni üstte):", Location = new Point(10, 192), AutoSize = true };
-            lstGonderimler.Location = new Point(10, 212);
-            lstGonderimler.Size = new Size(222, 278);
-            lstGonderimler.HorizontalScrollbar = true;
+            kart.Controls.AddRange(new Control[] { cmbOturum, btnOturumYenile, chkYoklamaGonder, lblSunucu });
+            return kart;
+        }
 
-            grp.Controls.AddRange(new Control[]
+        private Kart SayacKartiniOlustur()
+        {
+            var kart = new Kart { Baslik = "BU DERSE GELEN", Location = new Point(752, 230), Size = new Size(380, 112) };
+
+            lblGelen.AutoSize = true;
+            lblGelen.Font = Tema.YaziSayac;
+            lblGelen.Location = new Point(10, 26);
+            lblGelen.SizeChanged += (s, e) => lblToplam.Left = lblGelen.Right;
+
+            lblToplam.AutoSize = true;
+            lblToplam.Font = Tema.YaziBaslik;
+            lblToplam.ForeColor = Tema.SolukMetin;
+            lblToplam.Location = new Point(60, 46);
+
+            lblYuzde.Location = new Point(250, 40);
+            lblYuzde.Size = new Size(116, 30);
+            lblYuzde.TextAlign = ContentAlignment.MiddleRight;
+            lblYuzde.Font = Tema.YaziBaslik;
+            lblYuzde.ForeColor = Color.FromArgb(22, 163, 74);
+
+            ilerleme.Location = new Point(14, 86);
+            ilerleme.Size = new Size(352, 8);
+
+            kart.Controls.AddRange(new Control[] { lblGelen, lblToplam, lblYuzde, ilerleme });
+            return kart;
+        }
+
+        private Kart SonGelenlerKartiniOlustur()
+        {
+            var kart = new Kart { Baslik = "SON GELENLER", Location = new Point(752, 354), Size = new Size(380, 306) };
+
+            lstSonGelenler.Location = new Point(10, 32);
+            lstSonGelenler.Size = new Size(360, 264);
+
+            lblBos.Text = "Henüz kimse gelmedi.\nYoklama açıkken taninan öğrenciler burada görünür.";
+            lblBos.Location = new Point(20, 110);
+            lblBos.Size = new Size(340, 60);
+            lblBos.TextAlign = ContentAlignment.MiddleCenter;
+            lblBos.ForeColor = Tema.PasifMetin;
+
+            kart.Controls.Add(lblBos);
+            kart.Controls.Add(lstSonGelenler);
+            lblBos.BringToFront();
+            return kart;
+        }
+
+        private Panel DurumCubugunuOlustur()
+        {
+            var cubuk = new Panel { Dock = DockStyle.Bottom, Height = 30, BackColor = Tema.Kart };
+            cubuk.Paint += (s, e) =>
             {
-                lblOturum, cmbOturum, btnOturumYenile, chkYoklamaGonder, lblSunucu, lblGonderim, lstGonderimler
-            });
-            return grp;
+                using (var k = new Pen(Tema.KartKenar))
+                    e.Graphics.DrawLine(k, 0, 0, cubuk.Width, 0);
+            };
+
+            lblStatus.Location = new Point(16, 1);
+            lblStatus.Size = new Size(860, 29);
+            lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+            lblStatus.Font = Tema.YaziKucuk;
+            lblStatus.ForeColor = Tema.SolukMetin;
+            lblStatus.AutoEllipsis = true;
+
+            lblKayitliYuz.Location = new Point(ClientSize.Width - 16 - 250, 1);
+            lblKayitliYuz.Size = new Size(250, 29);
+            lblKayitliYuz.TextAlign = ContentAlignment.MiddleRight;
+            lblKayitliYuz.Font = Tema.YaziKucuk;
+            lblKayitliYuz.ForeColor = Tema.SolukMetin;
+
+            cubuk.Controls.Add(lblStatus);
+            cubuk.Controls.Add(lblKayitliYuz);
+            return cubuk;
+        }
+
+        /// <summary>Ayarlar penceresi: test modu, eşik, modeli yeniden eğitme ve gönderim kaydı.</summary>
+        private void AyarlariGoster()
+        {
+            if (_ayarlar == null)
+            {
+                _ayarlar = new Form
+                {
+                    Text = "Ayarlar",
+                    ClientSize = new Size(420, 512),
+                    FormBorderStyle = FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    ShowInTaskbar = false,
+                    StartPosition = FormStartPosition.CenterParent
+                };
+                // Kapatınca yok olmasın, gizlensin: kontroller ve gönderim kaydı korunur
+                _ayarlar.FormClosing += (s, e) =>
+                {
+                    if (e.CloseReason == CloseReason.UserClosing)
+                    {
+                        e.Cancel = true;
+                        _ayarlar.Hide();
+                    }
+                };
+
+                var tanima = new Kart { Baslik = "TANIMA", Location = new Point(16, 68), Size = new Size(388, 196) };
+
+                chkTestModu.Text = "Test modu (ad yerine no ve uzaklık)";
+                chkTestModu.Location = new Point(14, 30);
+                chkTestModu.Size = new Size(360, 28);
+
+                var lblEsik = new Label { Text = "Eşik (uzaklık)", Location = new Point(14, 72), AutoSize = true, Font = Tema.YaziKalin };
+                numEsik.Location = new Point(284, 68);
+                numEsik.Width = 90;
+
+                var lblEsikAciklama = new Label
+                {
+                    Text = "Küçük değer daha katı: yanlış tanıma azalır, tanınmayan öğrenci artar.",
+                    Location = new Point(14, 100),
+                    Size = new Size(360, 36),
+                    Font = Tema.YaziKucuk,
+                    ForeColor = Tema.SolukMetin
+                };
+
+                btnTrain.Location = new Point(14, 146);
+                btnTrain.Size = new Size(360, 34);
+
+                tanima.Controls.AddRange(new Control[] { chkTestModu, lblEsik, numEsik, lblEsikAciklama, btnTrain });
+
+                var kayit = new Kart { Baslik = "GÖNDERİM KAYDI (EN YENİ ÜSTTE)", Location = new Point(16, 276), Size = new Size(388, 220) };
+                lstGonderimler.Location = new Point(10, 32);
+                lstGonderimler.Size = new Size(368, 178);
+                lstGonderimler.BorderStyle = BorderStyle.None;
+                kayit.Controls.Add(lstGonderimler);
+
+                _ayarlar.Controls.AddRange(new Control[]
+                {
+                    tanima, kayit,
+                    Tema.BaslikCubugu("Ayarlar", "Tanıma ayarları ve sunucuya gönderilen işler")
+                });
+                Tema.Uygula(_ayarlar);
+                lstGonderimler.BorderStyle = BorderStyle.None;
+            }
+            if (!_ayarlar.Visible) _ayarlar.Show(this);
+            _ayarlar.Activate();
+        }
+
+        /// <summary>Başlıktaki oturum ve sunucu rozetlerini günceller.</summary>
+        private void RozetleriGuncelle()
+        {
+            var secili = cmbOturum.SelectedItem as OturumSecenegi;
+            if (secili != null && chkYoklamaGonder.Checked)
+                Tema.RozetAyarla(rozetOturum, secili.Oturum.DersKod + " · yoklama açık", Tema.RozetMavi);
+            else if (secili != null)
+                Tema.RozetAyarla(rozetOturum, secili.Oturum.DersKod + " · gönderim kapalı", Tema.RozetGri);
+            else
+                Tema.RozetAyarla(rozetOturum, "Oturum seçilmedi", Tema.RozetGri);
+        }
+
+        private void SunucuRozeti(string metin, Color[] renk) => Tema.RozetAyarla(rozetSunucu, metin, renk);
+
+        /// <summary>Seçili oturum değiştiyse sayacı sıfırlar ve dersin öğrenci sayısını sunucudan alır.</summary>
+        private async void SayaciOturumaGetir(OturumSecenegi secili)
+        {
+            int? yeniId = secili?.Oturum.Id;
+            if (yeniId == _sayacOturumId) return;
+
+            _sayacOturumId = yeniId;
+            _toplam = null;
+            _gelenler.Clear();
+            lstSonGelenler.Items.Clear();
+            SayaciGoster();
+
+            if (secili == null || _istemci == null) return;
+            try
+            {
+                var ogrenciler = await _istemci.DersOgrencileriniGetirAsync(secili.Oturum.DersId);
+                if (_sayacOturumId == yeniId) // bu arada başka oturum seçilmediyse
+                {
+                    _toplam = ogrenciler.Count;
+                    SayaciGoster();
+                }
+            }
+            catch (InvalidOperationException) { } // toplam bilinmez, sayaç yine çalışır
+        }
+
+        private void SayaciGoster()
+        {
+            lblBos.Visible = lstSonGelenler.Items.Count == 0;
+            if (_sayacOturumId == null)
+            {
+                lblGelen.Text = "–";
+                lblToplam.Text = "oturum seçilmedi";
+                lblYuzde.Text = "";
+                ilerleme.Oran = 0;
+                return;
+            }
+            lblGelen.Text = _gelenler.Count.ToString();
+            lblToplam.Text = " / " + (_toplam?.ToString() ?? "?") + " öğrenci";
+            lblToplam.Left = lblGelen.Right;
+            if (_toplam > 0)
+            {
+                double oran = (double)_gelenler.Count / _toplam.Value;
+                lblYuzde.Text = "%" + Math.Round(oran * 100);
+                ilerleme.Oran = oran;
+            }
+            else
+            {
+                lblYuzde.Text = "";
+                ilerleme.Oran = 0;
+            }
+        }
+
+        /// <summary>Sunucunun kabul ettiği yoklamayı sayaca ve son gelenlere ekler.</summary>
+        private void GeleniEkle(BekleyenIs isim, YoklamaKaydiDto kayit, string kim, bool yeni)
+        {
+            if (isim.Yoklama == null || isim.Yoklama.OturumId != _sayacOturumId) return;
+            if (kayit != null && !kayit.Geldi)
+            {
+                // Kayıt vardı ama öğretmen "gelmedi" olarak düzeltmiş; kamera bunu geri çeviremez
+                kamera.BildirimGoster(kim + " gelmedi olarak işaretli", "Öğretmen düzeltmiş; gerekirse panelden değiştirilir", false);
+                return;
+            }
+            if (!_gelenler.Add(isim.OgrenciNo)) return;
+
+            // Zaten kayıtlıysa ilk geliş saati sunucudaki kayıttan alınır
+            DateTime zaman = kayit != null
+                ? (kayit.Zaman.Kind == DateTimeKind.Local ? kayit.Zaman : DateTime.SpecifyKind(kayit.Zaman, DateTimeKind.Utc).ToLocalTime())
+                : isim.Yoklama.Zaman?.LocalDateTime ?? DateTime.Now;
+            lstSonGelenler.Items.Insert(0, new SonGelen(kim, isim.OgrenciNo, zaman));
+            SayaciGoster();
+            if (yeni)
+                kamera.BildirimGoster("Hoş geldin, " + kim, isim.OgrenciNo + " · yoklamaya işlendi", true);
         }
 
         /// <summary>Açık oturumları sunucudan alır; önceki seçim hâlâ açıksa korunur.</summary>
-        private async Task OturumlariYenileAsync()
+        private async Task OturumlariYenileAsync(bool sessiz = false)
         {
             if (_istemci == null) return;
             btnOturumYenile.Enabled = false;
-            lblSunucu.Text = "Oturumlar alınıyor...";
+            if (!sessiz) lblSunucu.Text = "Oturumlar alınıyor...";
             try
             {
                 var oturumlar = await _istemci.AktifOturumlariGetirAsync();
@@ -183,6 +460,7 @@ namespace WindowsFormsApp56
                 if (secilecek < 0 && cmbOturum.Items.Count == 1) secilecek = 0; // tek açık oturum varsa onu seç
                 cmbOturum.SelectedIndex = secilecek;
 
+                SunucuRozeti("Sunucu bağlı", Tema.RozetYesil);
                 SeciliOturumuUygula();
                 if (oturumlar.Count == 0)
                     lblSunucu.Text = "Açık oturum yok. Panelden oturum başlatıp 'Oturumları Yenile'ye basın.";
@@ -190,6 +468,7 @@ namespace WindowsFormsApp56
             catch (InvalidOperationException ex)
             {
                 lblSunucu.Text = ex.Message;
+                SunucuRozeti("Sunucuya ulaşılamıyor", Tema.RozetKirmizi);
             }
             finally
             {
@@ -199,16 +478,18 @@ namespace WindowsFormsApp56
 
         private void SeciliOturumuUygula()
         {
+            RozetleriGuncelle();
             if (_gonderici == null) return;
             var secili = cmbOturum.SelectedItem as OturumSecenegi;
+            SayaciOturumaGetir(secili);
             _gonderici.OturumSec(chkYoklamaGonder.Checked ? secili?.Oturum.Id : null);
 
             if (secili == null)
                 lblSunucu.Text = cmbOturum.Items.Count == 0 ? lblSunucu.Text : "Bir oturum seçin.";
             else if (!chkYoklamaGonder.Checked)
-                lblSunucu.Text = "Göndermek için kutuyu işaretleyin.";
+                lblSunucu.Text = "Göndermek için anahtarı açın.";
             else
-                lblSunucu.Text = secili + "\noturumuna gönderiliyor.";
+                lblSunucu.Text = "Tanınan öğrenciler bu oturuma gönderiliyor.";
         }
 
         private async void GonderimTimer_Tick(object sender, EventArgs e)
@@ -232,6 +513,8 @@ namespace WindowsFormsApp56
                 // Sunucu kapalıyken her saniye aynı satır eklenmesin: bir kez yaz, durumu etikette göster
                 lblSunucu.Text = (y.Durum == GonderimDurumu.AnahtarHatali ? "Cihaz anahtarı geçersiz." : y.Mesaj) +
                                  "\nKuyrukta bekleyen: " + _kutu.Sayi + " (tekrar denenecek)";
+                if (y.Durum == GonderimDurumu.AnahtarHatali) SunucuRozeti("Cihaz anahtarı geçersiz", Tema.RozetKirmizi);
+                else SunucuRozeti("Çevrimdışı · " + _kutu.Sayi + " bekliyor", Tema.RozetSari);
                 if (_beklemeYazildi) return;
                 _beklemeYazildi = true;
                 if (y.Durum == GonderimDurumu.AnahtarHatali && !_anahtarUyarisiGosterildi)
@@ -246,6 +529,7 @@ namespace WindowsFormsApp56
                 return;
             }
 
+            SunucuRozeti("Sunucu bağlı", Tema.RozetYesil);
             if (_beklemeYazildi)
             {
                 _beklemeYazildi = false;
@@ -258,6 +542,8 @@ namespace WindowsFormsApp56
             switch (isim.Tur)
             {
                 case IsTuru.Yoklama:
+                    if (yeni || zaten) GeleniEkle(isim, y.Kayit, kim, yeni);
+                    else kamera.BildirimGoster(kim + " yoklamaya eklenemedi", y.Mesaj, false);
                     satir = yeni ? "✓ " + kim + " geldi"
                           : zaten ? "= " + kim + " zaten kayıtlı"
                           : "✗ " + kim + ": " + y.Mesaj;
@@ -304,6 +590,7 @@ namespace WindowsFormsApp56
                     Path.Combine(baseDir, "haarcascade_frontalface_default.xml"),
                     Path.Combine(baseDir, "TrainedFaces"));
                 numEsik.Value = (decimal)Math.Max(1, Math.Min(300, _recognition.Classifier.Threshold));
+                _recognition.KareyeCiz = false; // çerçeve ve isim KameraGoruntusu'nde çizilir
 
                 // Sunucuya gidecek işler (yoklama, öğrenci kaydı/silme) diskte sırayla bekler
                 _kutu = new GidenKutusu(_recognition.Classifier.FacesFolder);
@@ -322,12 +609,13 @@ namespace WindowsFormsApp56
                 // Ad, her karede dosyadan değil bellekteki listeden okunur
                 _recognition.AdCozucu = no => _adlar.TryGetValue(no, out var ad) ? ad : null;
 
-                SetStatus("Hazır. Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
+                SetStatus("Hazır. Kamerayı başlatın, sonra derse ait oturumu seçip yoklamayı açın.");
+                KayitliYuzGoster();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Başlatma hatası", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                btnCamera.Enabled = btnSave.Enabled = btnTrain.Enabled = btnOgrenciKaydi.Enabled = false;
+                btnCamera.Enabled = btnTrain.Enabled = btnOgrenciKaydi.Enabled = chkRecognize.Enabled = false;
                 chkTestModu.Enabled = numEsik.Enabled = false;
                 chkYoklamaGonder.Enabled = btnOturumYenile.Enabled = false;
                 return;
@@ -342,6 +630,7 @@ namespace WindowsFormsApp56
         /// </summary>
         private async void SunucuyaBaglan()
         {
+            SunucuRozeti("Sunucuya bağlanıyor", Tema.RozetGri);
             try
             {
                 _istemci = new YoklamaIstemcisi(SunucuAyarlari.Yukle(AppDomain.CurrentDomain.BaseDirectory));
@@ -350,10 +639,12 @@ namespace WindowsFormsApp56
             catch (Exception ex) when (ex is InvalidOperationException || ex is UriFormatException || ex is IOException)
             {
                 lblSunucu.Text = "Sunucu ayarı hatalı: " + ex.Message;
+                SunucuRozeti("Sunucu ayarı hatalı", Tema.RozetKirmizi);
                 chkYoklamaGonder.Enabled = btnOturumYenile.Enabled = false;
                 return;
             }
             gonderimTimer.Start();
+            oturumTimer.Start();
             await OturumlariYenileAsync();
         }
 
@@ -378,6 +669,8 @@ namespace WindowsFormsApp56
             }
             timer.Start();
             btnCamera.Text = "Kamerayı Durdur";
+            Tema.Ikincil(btnCamera);
+            kamera.Canli = true;
         }
 
         private static VideoCapture OpenCamera(VideoCapture.API api)
@@ -398,6 +691,10 @@ namespace WindowsFormsApp56
             _capture?.Dispose();
             _capture = null;
             btnCamera.Text = "Kamerayı Başlat";
+            Tema.Birincil(btnCamera);
+            kamera.Canli = false;
+            kamera.Temizle();
+            lblYuzBilgi.Text = "";
         }
 
         private void Timer_Tick(object sender, EventArgs e)
@@ -412,8 +709,7 @@ namespace WindowsFormsApp56
                     Mat face;
                     int count = _recognition.Process(frame, chkRecognize.Checked, out face);
 
-                    _lastFace?.Dispose();
-                    _lastFace = face;
+                    face?.Dispose(); // kayıt ekranı kendi karelerini alır; burada yüz saklanmaz
 
                     if (_gonderici != null && chkRecognize.Checked)
                     {
@@ -422,12 +718,11 @@ namespace WindowsFormsApp56
                             _gonderici.Tanindi(t.EnYakinEtiket, t.Mesafe, simdi);
                     }
 
-                    var old = pictureBox.Image;
-                    pictureBox.Image = frame.ToBitmap();
-                    old?.Dispose();
+                    kamera.GoruntuAyarla(frame.ToBitmap(), _recognition.SonYuzler);
 
-                    lblStatus.Text = "Bulunan yüz: " + count +
-                                     "\nKayıtlı yüz: " + _recognition.Classifier.FaceCount;
+                    int taninan = _recognition.SonTanimalar.Count;
+                    lblYuzBilgi.Text = count == 0 ? "Karede yüz yok"
+                        : count + " yüz" + (chkRecognize.Checked ? " · " + taninan + " tanındı" : "");
                 }
             }
             catch (Exception ex)
@@ -438,30 +733,6 @@ namespace WindowsFormsApp56
             }
         }
 
-        private void BtnSave_Click(object sender, EventArgs e)
-        {
-            if (string.IsNullOrWhiteSpace(txtName.Text))
-            {
-                MessageBox.Show("Önce kişi adını yaz.");
-                return;
-            }
-            if (_lastFace == null || _lastFace.IsEmpty)
-            {
-                MessageBox.Show("Kamerada yüz görünmüyor. Kamerayı başlat ve kameraya bak.");
-                return;
-            }
-            try
-            {
-                _recognition.Classifier.SaveFace(_lastFace, txtName.Text);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Yüz kaydedilemedi: " + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-            SetStatus("Yüz kaydedildi. Bir kişi için 10-20 farklı poz kaydet, sonra 'Eğit'e bas.");
-        }
-
         private void BtnTrain_Click(object sender, EventArgs e)
         {
             try
@@ -470,10 +741,11 @@ namespace WindowsFormsApp56
                 {
                     SetStatus("Eğitim tamam. Resim sayısı: " + _recognition.Classifier.FaceCount +
                               "\nKişiler: " + string.Join(", ", _recognition.Classifier.Names));
+                    KayitliYuzGoster();
                     chkRecognize.Checked = true;
                 }
                 else
-                    SetStatus("Eğitilecek yüz resmi yok. Önce yüz kaydet.");
+                    SetStatus("Eğitilecek yüz resmi yok. Önce 'Öğrenciler' ekranından öğrenci kaydedin.");
             }
             catch (Exception ex)
             {
@@ -490,7 +762,7 @@ namespace WindowsFormsApp56
                 form.ShowDialog(this);
             AdlariYukle(); // yeni öğrencinin adı görünsün, silinen öğrencinin adı kalksın
 
-            SetStatus("Kayıtlı yüz: " + _recognition.Classifier.FaceCount);
+            KayitliYuzGoster();
         }
 
         /// <summary>Öğrenci no → ad soyad listesini kayıt dosyasından yeniden okur.</summary>
@@ -512,9 +784,17 @@ namespace WindowsFormsApp56
             _adlar = adlar;
         }
 
+        /// <summary>Alt durum çubuğuna yazar (tek satır: satır sonları " · " olur).</summary>
         private void SetStatus(string text)
         {
-            lblStatus.Text = text;
+            lblStatus.Text = (text ?? "").Replace("\n", "  ·  ");
+        }
+
+        private void KayitliYuzGoster()
+        {
+            if (_recognition == null) return;
+            lblKayitliYuz.Text = "Kayıtlı yüz resmi: " + _recognition.Classifier.FaceCount +
+                                 " · Kişi: " + _recognition.Classifier.Names.Count;
         }
 
         private void Form1_FormClosing(object sender, FormClosingEventArgs e)
@@ -522,9 +802,10 @@ namespace WindowsFormsApp56
             // Gönderilmemiş işler diskte (GidenKutusu) kalır, bir sonraki açılışta gönderilir
             StopCamera();
             gonderimTimer.Stop();
-            _lastFace?.Dispose();
+            oturumTimer.Stop();
             _recognition?.Dispose();
             _istemci?.Dispose();
+            _ayarlar?.Dispose();
         }
     }
 }

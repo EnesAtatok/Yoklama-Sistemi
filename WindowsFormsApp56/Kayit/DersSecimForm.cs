@@ -37,6 +37,8 @@ namespace WindowsFormsApp56
             CancelButton = btnIptal;
 
             Controls.AddRange(new Control[] { panel, btnTamam, btnIptal });
+            Tema.Birincil(btnTamam);
+            Tema.Uygula(this);
             Load += async (s, e) => await panel.BaslatAsync(_servis, _ogrenci.OgrenciNo);
         }
 

@@ -37,19 +37,19 @@ namespace WindowsFormsApp56
         private void ArayuzuKur()
         {
             Text = "Öğrenciler";
-            ClientSize = new Size(860, 420);
+            ClientSize = new Size(860, 472); // üstte 52 px başlık çubuğu
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
 
-            liste.Location = new Point(12, 12);
+            liste.Location = new Point(12, 64);
             liste.Size = new Size(660, 396);
             liste.View = View.Details;
             liste.FullRowSelect = true;
             liste.MultiSelect = false;
             liste.HideSelection = false;
-            liste.GridLines = true;
+            liste.GridLines = false;
             liste.Columns.Add("Öğrenci No", 100);
             liste.Columns.Add("Ad Soyad", 180);
             liste.Columns.Add("Rıza Tarihi", 120);
@@ -58,32 +58,40 @@ namespace WindowsFormsApp56
             liste.SelectedIndexChanged += (s, e) => ButonlariGuncelle();
 
             btnYeni.Text = "Yeni Öğrenci Kaydı";
-            btnYeni.Location = new Point(684, 12);
-            btnYeni.Size = new Size(164, 34);
+            btnYeni.Location = new Point(684, 64);
+            btnYeni.Size = new Size(164, 38);
             btnYeni.Click += BtnYeni_Click;
 
             btnDersler.Text = "Derslere Ekle...";
-            btnDersler.Location = new Point(684, 56);
+            btnDersler.Location = new Point(684, 112);
             btnDersler.Size = new Size(164, 34);
             btnDersler.Enabled = false;
             btnDersler.Click += BtnDersler_Click;
 
             btnSil.Text = "Seçili Öğrenciyi Sil";
-            btnSil.Location = new Point(684, 100);
+            btnSil.Location = new Point(684, 156);
             btnSil.Size = new Size(164, 34);
             btnSil.Enabled = false;
             btnSil.Click += BtnSil_Click;
 
             btnKapat.Text = "Kapat";
-            btnKapat.Location = new Point(684, 374);
+            btnKapat.Location = new Point(684, 426);
             btnKapat.Size = new Size(164, 34);
             btnKapat.DialogResult = DialogResult.Cancel;
             CancelButton = btnKapat;
 
-            lblDurum.Location = new Point(684, 148);
-            lblDurum.Size = new Size(164, 216);
+            lblDurum.Location = new Point(684, 204);
+            lblDurum.Size = new Size(164, 212);
 
-            Controls.AddRange(new Control[] { liste, btnYeni, btnDersler, btnSil, btnKapat, lblDurum });
+            Controls.AddRange(new Control[]
+            {
+                liste, btnYeni, btnDersler, btnSil, btnKapat, lblDurum,
+                Tema.BaslikCubugu("Öğrenciler", "Kayıt, derslere ekleme ve silme (KVKK). Silme geri alınamaz.")
+            });
+
+            Tema.Birincil(btnYeni);
+            Tema.Tehlike(btnSil);
+            Tema.Uygula(this);
         }
 
         /// <summary>Kayıt dosyasını yeniden okur ve listeyi doldurur.</summary>
@@ -208,7 +216,7 @@ namespace WindowsFormsApp56
                 string mesaj = ogrenci.AdSoyad + " (" + ogrenci.OgrenciNo + ") silindi.\n" +
                                sonuc.SilinenYuzSayisi + " yüz görüntüsü silindi.";
                 if (sonuc.ModelEgitimHatasi)
-                    mesaj += "\n\nTanıma modeli yeniden eğitilemedi. Ana ekrandan 'Eğit'e basın.";
+                    mesaj += "\n\nTanıma modeli yeniden eğitilemedi. Ana ekrandan 'Modeli Yeniden Eğit'e basın.";
                 MessageBox.Show(this, mesaj, "Silindi", MessageBoxButtons.OK,
                     sonuc.ModelEgitimHatasi ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
             }
