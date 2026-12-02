@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- K4: tek tıkla başlatıcı. Projeleri derler, sunucuyu açar, kamera ve öğretmen programlarını başlatır. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Yoklama.Baslatici</RootNamespace>
+    <AssemblyName>YoklamaSistemi</AssemblyName>
+    <ApplicationIcon>yoklama.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\WindowsFormsApp56\Tema.cs" Link="Paylasilan\Tema.cs" />
+    <Compile Include="..\WindowsFormsApp56\Arayuz\Bilesenler.cs" Link="Paylasilan\Bilesenler.cs" />
+    <EmbeddedResource Include="yoklama.ico" LogicalName="yoklama.ico" />
+  </ItemGroup>
+
+</Project>

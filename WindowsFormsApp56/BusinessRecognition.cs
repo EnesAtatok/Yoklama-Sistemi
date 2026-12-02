@@ -32,6 +32,18 @@ namespace WindowsFormsApp56
         /// <summary>Son <see cref="Process"/> çağrısında eşiği geçen (tanınan) yüzler.</summary>
         public List<TanimaSonucu> SonTanimalar { get; } = new List<TanimaSonucu>();
 
+        /// <summary>
+        /// Son <see cref="Process"/> çağrısında bulunan bütün yüzler (kutu, etiket, tanındı mı).
+        /// Ana ekran çerçeveyi ve ismi bunlarla kendisi çizer (Türkçe harfler doğru görünsün diye).
+        /// </summary>
+        public List<YuzCizimi> SonYuzler { get; } = new List<YuzCizimi>();
+
+        /// <summary>
+        /// true (varsayılan): çerçeve ve etiket OpenCV ile karenin üstüne çizilir.
+        /// false: kareye dokunulmaz; çizim <see cref="SonYuzler"/> ile ekranda yapılır.
+        /// </summary>
+        public bool KareyeCiz { get; set; } = true;
+
         public BusinessRecognition(string cascadePath, string facesFolder)
         {
             if (!File.Exists(cascadePath))
@@ -62,13 +74,14 @@ namespace WindowsFormsApp56
         }
 
         /// <summary>
-        /// Karedeki yüzleri bulur, çerçeve çizer; recognize true ise isim yazar.
+        /// Karedeki yüzleri bulur; recognize true ise tanır. KareyeCiz true ise çerçeve ve isim karenin üstüne çizilir.
         /// En büyük yüzü lastFace olarak döndürür (kayıt için).
         /// </summary>
         public int Process(Mat frame, bool recognize, out Mat lastFace)
         {
             lastFace = null;
             SonTanimalar.Clear();
+            SonYuzler.Clear();
             var faces = DetectFaces(frame);
             Rectangle biggest = Rectangle.Empty;
             using (var clean = frame.Clone()) // çerçeve çizilmemiş kopya
@@ -79,6 +92,7 @@ namespace WindowsFormsApp56
 
                 string label = "Yuz";
                 var color = new MCvScalar(0, 200, 0);
+                bool? tanindi = null; // tanıma kapalı
 
                 if (recognize && Classifier.IsTrained)
                 {
@@ -86,14 +100,19 @@ namespace WindowsFormsApp56
                     {
                         var sonuc = Classifier.Tani(face);
                         label = EtiketOlustur(sonuc);
+                        tanindi = sonuc.Tanindi;
                         if (!sonuc.Tanindi) color = new MCvScalar(0, 0, 255);
                         else SonTanimalar.Add(sonuc);
                     }
                 }
 
-                CvInvoke.Rectangle(frame, rect, color, 2);
-                CvInvoke.PutText(frame, ToAscii(label),new Point(rect.X, Math.Max(rect.Y - 8, 15)),
-                    FontFace.HersheySimplex, 0.8, color, 2);
+                SonYuzler.Add(new YuzCizimi(rect, tanindi.HasValue ? label : null, tanindi));
+                if (KareyeCiz)
+                {
+                    CvInvoke.Rectangle(frame, rect, color, 2);
+                    CvInvoke.PutText(frame, ToAscii(label), new Point(rect.X, Math.Max(rect.Y - 8, 15)),
+                        FontFace.HersheySimplex, 0.8, color, 2);
+                }
             }
 
             if (!biggest.IsEmpty)

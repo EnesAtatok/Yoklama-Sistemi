@@ -137,6 +137,9 @@ namespace WindowsFormsApp56
                 pictureBox, lblOgrenciNo, txtOgrenciNo, lblAdSoyad, txtAdSoyad, txtRiza, lblSurum,
                 chkRiza, btnBaslat, btnIptal, progressBar, lblDurum, dersPaneli
             });
+
+            Tema.Birincil(btnBaslat);
+            Tema.Uygula(this);
         }
 
         private void OgrenciKayitForm_Load(object sender, EventArgs e)
@@ -318,7 +321,7 @@ namespace WindowsFormsApp56
                 }
                 catch (Exception)
                 {
-                    ek = "\r\nTanıma modeli yeniden eğitilemedi, Form1'den 'Eğit'e basın";
+                    ek = "\r\nTanıma modeli yeniden eğitilemedi, ana ekrandan 'Modeli Yeniden Eğit'e basın";
                 }
 
                 Cursor = Cursors.Default;

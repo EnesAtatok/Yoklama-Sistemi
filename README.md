@@ -11,26 +11,63 @@ Yüz bulma için OpenCV Haar Cascade, tanıma için LBPH algoritması ([Emgu CV]
 
 ## Çalıştırma
 
+### Tek tıkla (önerilen)
+
+Ana klasördeki **`Yoklama Sistemi.cmd`** dosyasına çift tıkla. Başlatıcı (`YoklamaSistemi.exe`) açılır ve sırayla:
+
+1. Sunucuyu, kamera programını ve öğretmen programını derler,
+2. Sunucuyu arka planda başlatır ve `http://localhost:5000` hazır olana kadar bekler,
+3. Kamera ekranını ve öğretmen ekranını açar.
+
+Sonra saatin yanındaki simgeye iner (sağ tık: ekranı yeniden aç, web paneli, kayıtlar, hepsini kapat).
+Kamera ve öğretmen ekranı kapanınca sunucuyu da kapatır. Zaten açık olan sunucu ya da ekranı ikinci kez açmaz.
+Bir adım başarısız olursa kayıtlar `%TEMP%\YoklamaSistemi.log` dosyasındadır.
+İlk açılışta başlatıcı da derlendiği için biraz sürer.
+
+### Ayrı ayrı
+
 ```
-cd WindowsFormsApp56
-dotnet run
+cd Yoklama.Api && dotnet run                      # sunucu (önce bu)
+dotnet run --project WindowsFormsApp56            # kamera programı
+dotnet run --project Yoklama.Ogretmen             # öğretmen programı
+cd Yoklama.Panel && npm run dev                   # web panel (isteğe bağlı)
 ```
 
 İlk çalıştırmada gerekli NuGet paketleri (Emgu CV) otomatik indirilir.
 
+### Öğretmen programı (`Yoklama.Ogretmen`)
+
+Web paneldeki temel işlerin Windows Forms karşılığı; kamera programıyla aynı görünümü kullanır.
+
+- **Giriş**: öğretmen e-postası ve şifresi (geliştirme: `selin.karaca@ornek.edu.tr` / `Yoklama2026!`).
+- **Derslerim**: her ders bir kart; **Oturumu Başlat**, açık oturum varsa **Canlı Ekrana Git**, **Rapor** (Excel indirir).
+- **Canlı oturum**: gelen/toplam sayacı, öğrenci listesi (Tümü / Geldi / Gelmedi, arama), satırdan **Geldi İşaretle / Geri Al**,
+  sağda **Son gelenler** ve gelişte sağ altta bildirim, **Oturumu Bitir**. **← Derslerim** (ya da Esc) oturumu kapatmadan geri döner.
+- Liste 3 saniyede bir sunucudan yenilenir (SignalR gerekmez). Sunucu adresi programın yanındaki `ogretmen.json`'da.
+
 ## Kullanım
 
-1. Kişinin adını yaz.
-2. **Kamerayı Başlat**'a bas.
-3. Kameraya bak ve başını hafifçe çevirerek **Yüzü Kaydet**'e 10-20 kez bas.
-4. **Eğit**'e bas. Tanıma otomatik açılır ve yüzün üstünde isim görünür.
-5. Diğer kişiler için aynı adımları tekrarla, ardından yeniden **Eğit**'e bas.
+Kamera programının ana ekranı:
 
-Kaydedilen yüzler, programın çalıştığı klasördeki `TrainedFaces` klasörüne `Isim_1.png`, `Isim_2.png` ... şeklinde kaydedilir. Program her açıldığında bu resimlerle tekrar eğitilir.
+- **Üstte**: oturum ve sunucu durum rozetleri, **Öğrenciler** ve **Ayarlar** düğmeleri.
+- **Solda**: kamera görüntüsü. Yüzler köşeli çerçeveyle (yeşil: tanındı, kırmızı: tanınmadı) ve altında isim etiketiyle gösterilir;
+  yoklamaya işlenen öğrenci için "Hoş geldin" bildirimi çıkar. Altında **Kamerayı Başlat** ve **Yüz tanıma** anahtarı.
+- **Sağda**: **Ders oturumu** (oturum seçimi, **Tanınanları yoklamaya gönder** anahtarı), **Bu derse gelen** sayacı ve **Son gelenler**.
+- **Ayarlar** penceresi: test modu, eşik, **Modeli Yeniden Eğit** ve gönderim kaydı.
+
+1. Öğrencileri **Öğrenciler** ekranından kaydet (aşağıda). Yüz yalnızca bu ekrandan, açık rıza onayıyla kaydedilir.
+2. **Kamerayı Başlat**'a bas, **Yüz tanıma**'yı aç. Tanınan öğrencinin adı yüzün altında görünür.
+3. Model kayıt ve silmeden sonra kendiliğinden eğitilir. Elle eğitmek gerekirse **Ayarlar → Modeli Yeniden Eğit**'e bas.
+
+Sayaç yalnızca bu kameradan gelenleri sayar; öğretmenin elle işaretledikleri öğretmen ekranında görünür.
+
+Kaydedilen yüzler, programın çalıştığı klasördeki `TrainedFaces` klasörüne `{öğrenci no}_1.png`, `{öğrenci no}_2.png` ... şeklinde kaydedilir. Program her açıldığında bu resimlerle tekrar eğitilir.
+
+> Eski "Kişi adı / Yüzü Kaydet" alanları kaldırıldı: rıza almadan ve isimle yüz kaydediyordu (KVKK). Önceden bu yolla kaydedilmiş `Isim_1.png` gibi dosyalar varsa `TrainedFaces` klasöründen silinmeli.
 
 ### Öğrenci kaydı
 
-1. **Öğrenciler (kayıt / silme)**'ye, açılan listede **Yeni Öğrenci Kaydı**'na bas.
+1. **Öğrenciler**'e, açılan listede **Yeni Öğrenci Kaydı**'na bas.
 2. Öğrenci numarasını (10 haneli rakam; kural `Yoklama.Ortak/OgrenciNoKurali.cs`'te, API ile aynı) ve ad soyadı yaz.
 3. Rıza metnini oku ve **Okudum, onaylıyorum** kutusunu işaretle.
 4. Sağdaki **Gireceği dersler** listesinden öğrencinin derslerini işaretle (dersler sunucudan gelir).
@@ -57,7 +94,7 @@ Listedeki **Dersler** sütunu sunucudaki ders kayıtlarını gösterir; `*` hen�
 
 ### Öğrenci silme (KVKK)
 
-**Öğrenciler (kayıt / silme)** listesinde öğrenciyi seç, **Seçili Öğrenciyi Sil**'e bas ve onayla. Sırasıyla:
+**Öğrenciler** listesinde öğrenciyi seç, **Seçili Öğrenciyi Sil**'e bas ve onayla. Sırasıyla:
 
 1. Öğrencinin bütün yüz görüntüleri (`{no}_*.png`) silinir.
 2. Öğrenci kaydı ve rıza bilgisi `ogrenciler.json`'dan silinir.
@@ -71,13 +108,14 @@ Bir yüz dosyası silinemezse (başka program kullanıyorsa) kayıt silinmez ve 
 
 Kamera, tanıdığı öğrenciyi `Yoklama.Api` sunucusuna gönderir; öğretmen panelindeki canlı oturum ekranında öğrenci anında **Geldi** olur.
 
-1. Sunucuyu çalıştır (`cd Yoklama.Api && dotnet run`) ve öğretmen panelinden derste **oturum başlat**.
-2. Ana ekranın sağındaki **Yoklama (sunucu)** bölümünde **Oturumları Yenile**'ye bas, açık oturumu seç (tek açık oturum varsa kendiliğinden seçilir).
-3. **Tanınanları yoklamaya gönder** kutusunu işaretle (tanıma da açılır) ve **Kamerayı Başlat**'a bas.
+1. Sunucuyu çalıştır ve öğretmen programından (ya da web panelden) derste **oturum başlat**.
+2. Ana ekranın sağındaki **Ders oturumu** kartında açık oturumu seç. Liste 20 saniyede bir kendiliğinden yenilenir;
+   seçili oturum kapanır ve tek açık oturum kalırsa ona geçilir. Beklemeden yenilemek için **Yenile**'ye bas.
+3. **Tanınanları yoklamaya gönder** anahtarını aç (tanıma da açılır) ve **Kamerayı Başlat**'a bas.
 
 - Öğrenci, yanlış tanımaya karşı **5 kare üst üste** tanınınca gönderilir; bir oturumda her öğrenci bir kez gönderilir.
-- Yalnızca öğrenci numarasıyla (10 hane) kaydedilmiş yüzler gönderilir; eski **Yüzü Kaydet** ile isimle kaydedilenler gönderilmez.
-- Sonuçlar **Gönderimler** listesinde görünür: `✓ geldi`, `= zaten kayıtlı`, `+` öğrenci sunucuya kaydedildi,
+- Yalnızca öğrenci numarasıyla (10 hane) kaydedilmiş yüzler gönderilir; eski (artık kaldırılmış) **Yüzü Kaydet** ile isimle kaydedilenler gönderilmez.
+- Sonuçlar **Ayarlar → Gönderim kaydı** listesinde görünür: `✓ geldi`, `= zaten kayıtlı`, `+` öğrenci sunucuya kaydedildi,
   `−` öğrenci sunucudan silindi, `✗` ret (rıza yok, derse kayıtlı değil...).
 - Sunucuya giden her iş (yoklama, öğrenci kaydı, öğrenci silme) `TrainedFaces/gonderilecekler.json` kuyruğuna yazılır
   ve eklenme sırasıyla gönderilir. Sunucuya ulaşılamazsa her saniye tekrar denenir; program kapatılsa da kuyruk kalır,
@@ -94,11 +132,11 @@ Sunucu adresi ve cihaz anahtarı programın yanındaki `sunucu.json` dosyasında
 
 ### Tanıma ekranı
 
-Tanınan öğrencinin üstünde ad soyadı ve uzaklık görünür, ör. `Ayse Kaya (52)` (Türkçe harfler ekranda ASCII'ye çevrilir).
-Adı `ogrenciler.json`'da bulunmayan kişilerde (ör. eski **Yüzü Kaydet** ile kaydedilenler) dosya adındaki isim ya da numara görünür.
+Tanınan öğrencinin altında ad soyadı ve uzaklık görünür, ör. `Ayşe Kaya (52)`.
+Adı `ogrenciler.json`'da bulunmayan kişilerde (ör. eski, kaldırılmış **Yüzü Kaydet** ile kaydedilenler) dosya adındaki isim ya da numara görünür.
 Eşiği geçemeyen yüzler kırmızı çerçeveyle `Bilinmiyor` olarak gösterilir.
 
-**Test modu** kutusu doğruluk testi içindir (`docs/test-verisi/dogruluk-test-plani.md`):
+**Ayarlar → Test modu** doğruluk testi içindir (`docs/test-verisi/dogruluk-test-plani.md`):
 
 - Ad yerine öğrenci numarası gösterilir: `9000000001 (52)`
 - `Bilinmiyor` durumunda da en yakın öğrenci no ve uzaklık yazılır: `Bilinmiyor (9000000004, 93)`
@@ -107,7 +145,7 @@ Böylece eşik analizinde 80'in üstündeki eşikler (90–120) de hesaplanabili
 
 ## Ayar
 
-Tanıma hassasiyeti ana ekrandaki **Eşik (uzaklık)** kutusundan ayarlanır (varsayılan `80`, `Classifier_Train.cs` içindeki `Threshold`).
+Tanıma hassasiyeti **Ayarlar → Eşik (uzaklık)** kutusundan ayarlanır (varsayılan `80`, `Classifier_Train.cs` içindeki `Threshold`).
 Kutudaki değer program kapanınca kaydedilmez; kalıcı değişiklik için `Threshold` değerini değiştir:
 
 - Yabancılar tanıdık biri olarak görünüyorsa değeri **düşür**.
@@ -128,7 +166,9 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 
 | Dosya | Görevi |
 |---|---|
-| `Form1.cs` | Arayüz, kamera ve butonlar |
+| `Form1.cs` | Ana ekran: kamera, oturum, sayaç, son gelenler, ayarlar |
+| `Tema.cs` | Ortak renkler, yazı tipleri, düğme stilleri ve başlık çubuğu (öğretmen programı ve başlatıcı da kullanır) |
+| `Arayuz/Bilesenler.cs` | Çizilen bileşenler: kart, rozet, anahtar, ilerleme çubuğu, kamera görüntüsü, son gelenler listesi, avatar |
 | `BusinessRecognition.cs` | Karede yüz bulma, ekrana yazılacak etiketi (ad / test modu) oluşturma |
 | `Classifier_Train.cs` | Yüz kaydetme, LBPH eğitimi ve tanıma |
 | `TanimaSonucu.cs` | Tanıma sonucu: en yakın kişi, uzaklık, eşiği geçti mi |
@@ -147,6 +187,16 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 | `Sunucu/GidenKutusu.cs` | Sunucuya gidecek işlerin diskte saklanan sırası (çevrimdışı kuyruk) |
 | `Sunucu/YoklamaGonderici.cs` | Art arda tanıma şartı, oturum başına tek yoklama |
 | `Sunucu/SunuculuOgrenciServisi.cs` | Öğrenci kaydını/silmeyi yerelde yapar, sunucuya kuyruk üzerinden iletir |
+
+Diğer projeler:
+
+| Klasör | Görevi |
+|---|---|
+| `Yoklama.Api` | Sunucu (ASP.NET Core, SQLite) |
+| `Yoklama.Ortak` | Sunucu ve programların ortak modelleri ve kuralları |
+| `Yoklama.Panel` | Öğretmen web paneli (React) |
+| `Yoklama.Ogretmen` | Öğretmen masaüstü programı (Windows Forms) |
+| `Yoklama.Baslatici` | Tek tıkla başlatıcı (`YoklamaSistemi.exe`); ana klasördeki `Yoklama Sistemi.cmd` bunu açar |
 
 ## Bilinen eksikler
 
