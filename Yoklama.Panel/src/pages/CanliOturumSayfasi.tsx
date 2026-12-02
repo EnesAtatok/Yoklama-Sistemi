@@ -7,7 +7,9 @@ import type {
   OturumDetayi,
   YoklamaAlindiOlayi,
 } from '../api/swagger-types';
+import { Avatar } from '../components/Avatar';
 import { CanliSimulasyonCubugu } from '../components/CanliSimulasyonCubugu';
+import { SonGelenlerKarti } from '../components/SonGelenlerKarti';
 import { YoklamaTablosu } from '../components/YoklamaTablosu';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -40,6 +42,22 @@ function metrikleriYenidenHesapla(
   };
 }
 
+/** Yenilenen listede, öncekinde gelmemiş görünen ve şimdi gelen en yeni öğrenci (bildirim için). */
+function yeniGeleniBul(
+  onceki: OgrenciYoklamaSatiri[],
+  guncel: OgrenciYoklamaSatiri[]
+): OgrenciYoklamaSatiri | null {
+  const oncedenGelen = new Set(onceki.filter((o) => o.geldi).map((o) => o.ogrenciId));
+  const yeniler = guncel.filter((o) => o.geldi && o.zaman && !oncedenGelen.has(o.ogrenciId));
+  if (yeniler.length === 0) return null;
+  return yeniler.reduce((a, b) =>
+    new Date(b.zaman as string).getTime() > new Date(a.zaman as string).getTime() ? b : a
+  );
+}
+
+/** Canlı bağlantı kurulamazsa listenin kendiliğinden yenilenme aralığı. */
+const SESSIZ_YENILEME_MS = 10000;
+
 export function CanliOturumSayfasi() {
   const { id } = useParams<{ id: string }>();
   const oturumId = Number(id);
@@ -58,6 +76,19 @@ export function CanliOturumSayfasi() {
   const [kapatiliyor, setKapatiliyor] = useState(false);
 
   const vurguZamanlayiciRef = useRef<number | null>(null);
+  const islemdeRef = useRef(false);
+  islemdeRef.current = islemdekiOgrenciId !== null || kapatiliyor;
+
+  /** Gelen öğrenciyi 4 saniye vurgular ve köşede bildirim olarak gösterir. */
+  const geliseVurguYap = useCallback((satir: OgrenciYoklamaSatiri) => {
+    setSonGelen(satir);
+    setVurgulananOgrenciId(satir.ogrenciId);
+    if (vurguZamanlayiciRef.current) window.clearTimeout(vurguZamanlayiciRef.current);
+    vurguZamanlayiciRef.current = window.setTimeout(() => {
+      setVurgulananOgrenciId(null);
+      setSonGelen(null);
+    }, 4000);
+  }, []);
 
   const oturumuYukle = useCallback(async () => {
     if (!ogretmen || Number.isNaN(oturumId)) return;
@@ -119,16 +150,7 @@ export function CanliOturumSayfasi() {
             return guncel;
           });
 
-          if (bulunanSatir) {
-            setSonGelen(bulunanSatir);
-            setVurgulananOgrenciId(olay.ogrenciId);
-            if (vurguZamanlayiciRef.current) {
-              window.clearTimeout(vurguZamanlayiciRef.current);
-            }
-            vurguZamanlayiciRef.current = window.setTimeout(() => {
-              setVurgulananOgrenciId(null);
-            }, 4000);
-          }
+          if (bulunanSatir) geliseVurguYap(bulunanSatir);
 
           return metrikleriYenidenHesapla(mevcut, yeniListe);
         });
@@ -141,7 +163,30 @@ export function CanliOturumSayfasi() {
       }
       void abonelik.kapat();
     };
-  }, [detay?.oturum.id, detay?.oturum.durum, veriKaynagi, token]);
+  }, [detay?.oturum.id, detay?.oturum.durum, veriKaynagi, token, geliseVurguYap]);
+
+  // Canlı bağlantı yoksa (ör. /hub erişilemiyor) liste arka planda düzenli yenilenir;
+  // böylece kameradan gelenler sayfayı elle yenilemeden görünür.
+  const canliCalisiyor = signalRDurum === 'bagli' || signalRDurum === 'simulasyon';
+  useEffect(() => {
+    if (!ogretmen || !detay || detay.oturum.durum !== 'acik' || canliCalisiyor) return;
+    const t = window.setInterval(async () => {
+      if (islemdeRef.current) return; // elle düzeltme sürerken listeyi ezme
+      try {
+        const veri = await panelServisi.oturumDetayiGetir(oturumId, ogretmen.id, veriKaynagi, token);
+        setDetay((mevcut) => {
+          if (mevcut) {
+            const yeni = yeniGeleniBul(mevcut.ogrenciler, veri.ogrenciler);
+            if (yeni) geliseVurguYap(yeni);
+          }
+          return veri;
+        });
+      } catch {
+        // geçici hata: bir sonraki turda tekrar denenir
+      }
+    }, SESSIZ_YENILEME_MS);
+    return () => window.clearInterval(t);
+  }, [ogretmen, detay?.oturum.id, detay?.oturum.durum, canliCalisiyor, oturumId, veriKaynagi, token, geliseVurguYap]);
 
   const elleDuzelt = async (ogrenci: OgrenciYoklamaSatiri, yeniGeldiDurumu: boolean) => {
     if (!detay) return;
@@ -242,8 +287,8 @@ export function CanliOturumSayfasi() {
         return <span className="rozet rozet-uyari">SignalR Bağlanıyor...</span>;
       default:
         return (
-          <span className="rozet rozet-kirmizi" title={signalRHata}>
-            Canlı Bağlantı Yok (Yenile ile takip edin)
+          <span className="rozet rozet-uyari" title={signalRHata}>
+            Canlı bağlantı yok · liste 10 sn'de bir yenileniyor
           </span>
         );
     }
@@ -316,60 +361,59 @@ export function CanliOturumSayfasi() {
       )}
 
       {sonGelen && (
-        <div className="son-gelen-bildirimi" role="status" aria-live="polite">
-          <span className="canli-nokta" aria-hidden="true" />
+        <div className="gelis-bildirimi" role="status" aria-live="polite" key={sonGelen.ogrenciId}>
+          <Avatar adSoyad={sonGelen.adSoyad} ogrenciNo={sonGelen.ogrenciNo} boyut={40} />
           <div>
-            <strong>Son Tanınan Öğrenci:</strong> {sonGelen.ogrenciNo} — {sonGelen.adSoyad}
-          </div>
-          <span className="mono">{tamSaatBicimle(sonGelen.zaman)}</span>
-          {sonGelen.mesafe !== null && (
-            <span className="rozet rozet-mor">
-              Mesafe: {sonGelen.mesafe.toLocaleString('tr-TR')}
+            <strong>{sonGelen.adSoyad} geldi</strong>
+            <span>
+              {sonGelen.ogrenciNo} · {tamSaatBicimle(sonGelen.zaman)} ·{' '}
+              {sonGelen.kaynak === 'elle' ? 'elle' : 'kamera'}
+              {sonGelen.mesafe !== null && ` (${sonGelen.mesafe.toLocaleString('tr-TR')})`}
             </span>
-          )}
+          </div>
         </div>
       )}
 
-      <div className="ozet-kartlari">
-        <div className="ozet-karti">
-          <span className="ozet-etiket">Derse Kayıtlı</span>
-          <strong className="ozet-deger">{detay.toplamOgrenci}</strong>
-          <span className="ozet-alt">Toplam öğrenci</span>
+      <div className="canli-izgara">
+        <div className="canli-ana-sutun">
+          <section className="kart sayac-karti">
+            <div className="kart-kucuk-baslik">
+              <span>BU OTURUMA GELEN</span>
+              <span className="soluk-metin">{acikMi ? 'Anlık' : 'Kapanışta'}</span>
+            </div>
+            <div className="sayac-satiri">
+              <div className="sayac-sayi">
+                <strong>{detay.gelenSayisi}</strong>
+                <span>/ {detay.toplamOgrenci} öğrenci</span>
+              </div>
+              <span className="sayac-yuzde">{yuzdeBicimle(detay.katilimYuzdesi)}</span>
+            </div>
+            <div className="ilerleme-cubugu sayac-cubugu" aria-hidden="true">
+              <div
+                className="ilerleme-dolgu"
+                style={{ width: `${Math.min(100, detay.katilimYuzdesi)}%` }}
+              />
+            </div>
+            <div className="sayac-alt">
+              <span className="sayac-cip mor">Kamera: {detay.kameraSayisi}</span>
+              <span className="sayac-cip mavi">Elle: {detay.elleSayisi}</span>
+              <span className="sayac-cip kirmizi">Gelmedi: {gelmeyenSayisi}</span>
+            </div>
+          </section>
+
+          <YoklamaTablosu
+            ogrenciler={detay.ogrenciler}
+            oturumBaslangic={detay.oturum.baslangic}
+            vurgulananOgrenciId={vurgulananOgrenciId}
+            islemdekiOgrenciId={islemdekiOgrenciId}
+            onElleDuzelt={(ogr, yeniDurum) => void elleDuzelt(ogr, yeniDurum)}
+          />
         </div>
 
-        <div className="ozet-karti ozet-yesil">
-          <span className="ozet-etiket">Geldi</span>
-          <strong className="ozet-deger">{detay.gelenSayisi}</strong>
-          <span className="ozet-alt">
-            Kamera: {detay.kameraSayisi} · Elle: {detay.elleSayisi}
-          </span>
-        </div>
-
-        <div className="ozet-karti ozet-kirmizi">
-          <span className="ozet-etiket">Gelmedi</span>
-          <strong className="ozet-deger">{gelmeyenSayisi}</strong>
-          <span className="ozet-alt">Beklenen / Devamsız</span>
-        </div>
-
-        <div className="ozet-karti">
-          <span className="ozet-etiket">Anlık Katılım</span>
-          <strong className="ozet-deger">{yuzdeBicimle(detay.katilimYuzdesi)}</strong>
-          <div className="ilerleme-cubugu" aria-hidden="true">
-            <div
-              className="ilerleme-dolgu"
-              style={{ width: `${Math.min(100, detay.katilimYuzdesi)}%` }}
-            />
-          </div>
-        </div>
+        <aside className="canli-yan-sutun">
+          <SonGelenlerKarti ogrenciler={detay.ogrenciler} vurgulananOgrenciId={vurgulananOgrenciId} />
+        </aside>
       </div>
-
-      <YoklamaTablosu
-        ogrenciler={detay.ogrenciler}
-        oturumBaslangic={detay.oturum.baslangic}
-        vurgulananOgrenciId={vurgulananOgrenciId}
-        islemdekiOgrenciId={islemdekiOgrenciId}
-        onElleDuzelt={(ogr, yeniDurum) => void elleDuzelt(ogr, yeniDurum)}
-      />
     </div>
   );
 }

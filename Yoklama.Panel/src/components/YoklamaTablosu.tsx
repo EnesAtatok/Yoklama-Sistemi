@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { OgrenciYoklamaSatiri } from '../api/swagger-types';
 import { gecikmeDakikasiHesapla, tamSaatBicimle } from '../utils/tarih';
+import { Avatar } from './Avatar';
 
 type FiltreSecenegi = 'tumu' | 'gelmedi' | 'geldi' | 'elle' | 'rizasiz';
 
@@ -136,6 +137,7 @@ export function YoklamaTablosu({
                     <td className="mono">{ogr.ogrenciNo}</td>
                     <td>
                       <div className="ogrenci-hucre">
+                        <Avatar adSoyad={ogr.adSoyad} ogrenciNo={ogr.ogrenciNo} boyut={30} />
                         <span className="ogrenci-isim">{ogr.adSoyad}</span>
                         {ogr.rizaTarihi === null && (
                           <span
