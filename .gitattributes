@@ -1,0 +1,3 @@
+# macOS/Linux betikleri her zaman LF satır sonuyla kalmalı (CRLF ile bash çalışmaz)
+*.command text eol=lf
+*.sh text eol=lf
