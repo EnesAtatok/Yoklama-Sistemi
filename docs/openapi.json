@@ -481,6 +481,54 @@
         ]
       }
     },
+    "/api/oturumlar/{id}/gelenler": {
+      "get": {
+        "tags": [
+          "Oturumlar"
+        ],
+        "summary": "Kamera için oturumun güncel durumu: şu an 'geldi' olanlar ve dersin öğrenci sayısı. Öğretmenin panelden geri aldığı öğrenci listede yer almaz.",
+        "description": "Yetki: kamera (cihaz anahtarı).",
+        "operationId": "KameraOturumDurumu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KameraOturumDurumuDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "CihazAnahtari": [ ]
+          }
+        ]
+      }
+    },
     "/api/oturumlar/{id}/yoklama": {
       "get": {
         "tags": [
@@ -1189,6 +1237,37 @@
         "additionalProperties": false,
         "description": "Elle yoklama düzeltmesi. Kaynak her zaman \"elle\" olur."
       },
+      "GelenOgrenciDto": {
+        "required": [
+          "adSoyad",
+          "kaynak",
+          "ogrenciNo",
+          "zaman"
+        ],
+        "type": "object",
+        "properties": {
+          "ogrenciNo": {
+            "type": "string"
+          },
+          "adSoyad": {
+            "type": "string"
+          },
+          "zaman": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kaynak": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/YoklamaKaynagi"
+              }
+            ],
+            "description": "Yoklama kaydının kaynağı. JSON'da \"kamera\" / \"elle\" olarak taşınır."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Oturuma gelmiş bir öğrenci."
+      },
       "GirisIstegi": {
         "required": [
           "eposta",
@@ -1271,6 +1350,43 @@
           }
         },
         "additionalProperties": { }
+      },
+      "KameraOturumDurumuDto": {
+        "required": [
+          "durum",
+          "gelenler",
+          "oturumId",
+          "toplam"
+        ],
+        "type": "object",
+        "properties": {
+          "oturumId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durum": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OturumDurumu"
+              }
+            ],
+            "description": "Yoklama oturumunun durumu. JSON'da \"acik\" / \"kapali\" olarak taşınır."
+          },
+          "toplam": {
+            "type": "integer",
+            "description": "Derse kayıtlı öğrenci sayısı.",
+            "format": "int32"
+          },
+          "gelenler": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GelenOgrenciDto"
+            },
+            "description": "Şu an \"geldi\" olan öğrenciler, en son gelen başta."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kameranın sayacı ve \"son gelenler\" listesi için oturumun güncel durumu (GET /api/oturumlar/{id}/gelenler).\r\nÖğretmenin panelden yaptığı düzeltmeler (geri alma, elle geldi) burada görünür."
       },
       "OgrenciDto": {
         "required": [

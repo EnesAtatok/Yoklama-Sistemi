@@ -1,16 +1,23 @@
 using System;
-using System.Windows.Forms;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Yoklama.Arayuz;
 
 namespace WindowsFormsApp56
 {
     static class Program
     {
         [STAThread]
-        static void Main()
+        static int Main(string[] args) => TemaliUygulama.Calistir<KameraUygulamasi>(args);
+    }
+
+    public class KameraUygulamasi : TemaliUygulama
+    {
+        protected override void IlkPencereyiAc(IClassicDesktopStyleApplicationLifetime masaustu)
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            // Ayarlar penceresi kapatılınca gizlenir (yok olmaz); program ana pencereyle birlikte kapanır
+            masaustu.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            masaustu.MainWindow = new AnaPencere();
         }
     }
 }

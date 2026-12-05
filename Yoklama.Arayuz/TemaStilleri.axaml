@@ -1,0 +1,116 @@
+<!--
+  Ortak stiller (FluentTheme'den sonra yüklenir, onu ezer).
+  Buton türleri sınıfla seçilir: sınıfsız = ikincil (beyaz), "birincil" = mavi, "tehlike" = kırmızı,
+  "acik" = açık mavi (ör. "Geldi İşaretle"). Pasif butonlar türünden bağımsız gri görünür.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Yoklama.Arayuz.TemaStilleri">
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="#F8FAFC"/>
+    <Setter Property="Foreground" Value="#0F172A"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+
+  <!-- Butonlar: ikincil (varsayılan) -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="White"/>
+    <Setter Property="Foreground" Value="#0F172A"/>
+    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="14,6"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#F1F5F9"/>
+    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+    <Setter Property="Foreground" Value="#0F172A"/>
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#E2E8F0"/>
+    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+    <Setter Property="Foreground" Value="#0F172A"/>
+  </Style>
+
+  <!-- Birincil (mavi) -->
+  <Style Selector="Button.birincil">
+    <Setter Property="Background" Value="#2563EB"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Button.birincil:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1D4ED8"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="Button.birincil:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1E40AF"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+
+  <!-- Tehlike (kırmızı) -->
+  <Style Selector="Button.tehlike">
+    <Setter Property="Background" Value="#DC2626"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Button.tehlike:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#B91C1C"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="Button.tehlike:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#991B1B"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+
+  <!-- Açık mavi (listedeki "Geldi İşaretle") -->
+  <Style Selector="Button.acik">
+    <Setter Property="Background" Value="#EFF6FF"/>
+    <Setter Property="Foreground" Value="#2563EB"/>
+    <Setter Property="BorderBrush" Value="#BFDBFE"/>
+  </Style>
+  <Style Selector="Button.acik:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#DBEAFE"/>
+    <Setter Property="BorderBrush" Value="#BFDBFE"/>
+    <Setter Property="Foreground" Value="#2563EB"/>
+  </Style>
+
+  <!-- Pasif: türünden bağımsız gri (en sonda: yukarıdakileri ezer) -->
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#E2E8F0"/>
+    <Setter Property="BorderBrush" Value="#E2E8F0"/>
+    <Setter Property="Foreground" Value="#94A3B8"/>
+  </Style>
+
+  <!-- Giriş alanları -->
+  <Style Selector="TextBox">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+    <Setter Property="MinHeight" Value="32"/>
+  </Style>
+  <Style Selector="NumericUpDown">
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+
+  <!-- Liste kutuları: seçili satır açık mavi -->
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="White"/>
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#DBEAFE"/>
+  </Style>
+  <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#BFDBFE"/>
+  </Style>
+</Styles>

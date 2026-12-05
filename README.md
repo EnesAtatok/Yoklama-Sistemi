@@ -1,11 +1,12 @@
 # Yoklama Sistemi
 
-C# ve Windows Forms ile yazılmış, kamera üzerinden yüz tanıyan bir yoklama uygulaması.
+C# ile yazılmış, kamera üzerinden yüz tanıyan bir yoklama uygulaması. Masaüstü programları (kamera, öğretmen,
+başlatıcı) [Avalonia](https://avaloniaui.net/) ile yazıldı; **Windows ve macOS'ta** aynı kodla çalışır.
 Yüz bulma için OpenCV Haar Cascade, tanıma için LBPH algoritması ([Emgu CV](https://www.emgu.com/) üzerinden) kullanılır.
 
 ## Gereksinimler
 
-- Windows 10/11 (64 bit)
+- Windows 10/11 (64 bit) ya da macOS 12+ (Intel veya Apple Silicon)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - Bir web kamerası
 
@@ -13,16 +14,34 @@ Yüz bulma için OpenCV Haar Cascade, tanıma için LBPH algoritması ([Emgu CV]
 
 ### Tek tıkla (önerilen)
 
-Ana klasördeki **`Yoklama Sistemi.cmd`** dosyasına çift tıkla. Başlatıcı (`YoklamaSistemi.exe`) açılır ve sırayla:
+- **Windows:** ana klasördeki **`Yoklama Sistemi.cmd`** dosyasına çift tıkla.
+- **macOS:** ana klasördeki **`Yoklama Sistemi.command`** dosyasına çift tıkla (ayrıntılar aşağıda, [macOS](#macos)).
+
+Başlatıcı (`YoklamaSistemi`) açılır ve sırayla:
 
 1. Sunucuyu, kamera programını ve öğretmen programını derler,
-2. Sunucuyu arka planda başlatır ve `http://localhost:5000` hazır olana kadar bekler,
+2. Sunucuyu arka planda başlatır ve hazır olana kadar bekler (Windows'ta `http://localhost:5000`, macOS'ta `http://localhost:5080`),
 3. Kamera ekranını ve öğretmen ekranını açar.
 
-Sonra saatin yanındaki simgeye iner (sağ tık: ekranı yeniden aç, web paneli, kayıtlar, hepsini kapat).
+Sonra simgeye iner (Windows'ta saatin yanı, macOS'ta menü çubuğu; menüden: ekranı yeniden aç, web paneli, kayıtlar, hepsini kapat).
 Kamera ve öğretmen ekranı kapanınca sunucuyu da kapatır. Zaten açık olan sunucu ya da ekranı ikinci kez açmaz.
-Bir adım başarısız olursa kayıtlar `%TEMP%\YoklamaSistemi.log` dosyasındadır.
-İlk açılışta başlatıcı da derlendiği için biraz sürer.
+Bir adım başarısız olursa kayıtlar geçici klasördeki `YoklamaSistemi.log` dosyasındadır (Windows'ta `%TEMP%`).
+İlk açılışta her şey derlendiği için birkaç dakika sürebilir.
+
+### macOS
+
+- **Port:** macOS'ta 5000 portunu AirPlay Alıcısı kullanır. Bu yüzden Mac'te sunucu **5080**'de çalışır; kamera ve öğretmen
+  programları da kendiliğinden 5080'e bağlanır (`Yoklama.Ortak/VarsayilanSunucu.cs`). Web paneli geliştirme sunucusuyla
+  kullanılacaksa `Yoklama.Panel/.env` içinde `VITE_API_PROXY_TARGET=http://localhost:5080` yazılmalı.
+- **Kamera izni:** ilk açılışta macOS kamera izni sorar; **İzin Ver** de. İzin verilmediyse: Sistem Ayarları → Gizlilik ve
+  Güvenlik → Kamera'da **Terminal**'i aç, sonra sistemi kapatıp yeniden başlat.
+- **Terminal penceresi:** `.command` dosyası Terminal'de açılır ve sistem çalıştığı sürece açık kalır; kapatma.
+- **Çift tıklama çalışmazsa:** dosya git dışında (ör. OneDrive ile) kopyalandıysa çalıştırma izni düşmüş olabilir.
+  Terminal'de klasöre gidip `bash "Yoklama Sistemi.command"` yaz ya da bir kez `chmod +x "Yoklama Sistemi.command"` çalıştır.
+  "Tanımlanamayan geliştirici" uyarısında dosyaya sağ tıklayıp **Aç**'ı seç.
+- **Windows'tan kopyalanan klasör:** derleme hatası olursa projelerdeki `bin` ve `obj` klasörlerini silip yeniden dene.
+- **Yüz kayıtları her bilgisayarda ayrıdır:** Mac'teki kamera kendi `TrainedFaces` klasörünü kullanır
+  (`WindowsFormsApp56/bin/Debug/net8.0/TrainedFaces`); öğrenciler o Mac'te yeniden kaydedilir (rıza metni de bunu söyler).
 
 ### Ayrı ayrı
 
@@ -33,17 +52,22 @@ dotnet run --project Yoklama.Ogretmen             # öğretmen programı
 cd Yoklama.Panel && npm run dev                   # web panel (isteğe bağlı)
 ```
 
-İlk çalıştırmada gerekli NuGet paketleri (Emgu CV) otomatik indirilir.
+macOS'ta sunucu 5080'de başlatılmalı: `cd Yoklama.Api && dotnet run -- --urls http://localhost:5080`.
+
+İlk çalıştırmada gerekli NuGet paketleri (Emgu CV, Avalonia) otomatik indirilir. Emgu CV'nin yerel kütüphanesi
+işletim sistemine göre seçilir: Windows'ta `Emgu.CV.runtime.windows`, macOS'ta `Emgu.CV.runtime.mini.macos`.
 
 ### Öğretmen programı (`Yoklama.Ogretmen`)
 
-Web paneldeki temel işlerin Windows Forms karşılığı; kamera programıyla aynı görünümü kullanır.
+Web paneldeki temel işlerin masaüstü karşılığı; kamera programıyla aynı görünümü kullanır (`Yoklama.Arayuz`).
 
 - **Giriş**: öğretmen e-postası ve şifresi (geliştirme: `selin.karaca@ornek.edu.tr` / `Yoklama2026!`).
 - **Derslerim**: her ders bir kart; **Oturumu Başlat**, açık oturum varsa **Canlı Ekrana Git**, **Rapor** (Excel indirir).
 - **Canlı oturum**: gelen/toplam sayacı, öğrenci listesi (Tümü / Geldi / Gelmedi, arama), satırdan **Geldi İşaretle / Geri Al**,
   sağda **Son gelenler** ve gelişte sağ altta bildirim, **Oturumu Bitir**. **← Derslerim** (ya da Esc) oturumu kapatmadan geri döner.
-- Liste 3 saniyede bir sunucudan yenilenir (SignalR gerekmez). Sunucu adresi programın yanındaki `ogretmen.json`'da.
+- Liste 3 saniyede bir sunucudan yenilenir (SignalR gerekmez).
+- Sunucu adresi varsayılan olarak Windows'ta `http://localhost:5000`, macOS'ta `http://localhost:5080`. Başka bir sunucu için
+  `Yoklama.Ogretmen` klasörüne `{ "adres": "http://..." }` içerikli `ogretmen.json` dosyası koy (derlemede programın yanına kopyalanır).
 
 ## Kullanım
 
@@ -59,7 +83,8 @@ Kamera programının ana ekranı:
 2. **Kamerayı Başlat**'a bas, **Yüz tanıma**'yı aç. Tanınan öğrencinin adı yüzün altında görünür.
 3. Model kayıt ve silmeden sonra kendiliğinden eğitilir. Elle eğitmek gerekirse **Ayarlar → Modeli Yeniden Eğit**'e bas.
 
-Sayaç yalnızca bu kameradan gelenleri sayar; öğretmenin elle işaretledikleri öğretmen ekranında görünür.
+Sayaç ve **Son gelenler** 3 saniyede bir sunucudan eşitlenir: öğretmenin elle işaretledikleri de görünür. Öğretmen bir öğrenciyi
+**Geri Al (Gelmedi)** ile geri alırsa öğrenci listeden düşer; kamera onu yeniden tanırsa tekrar yoklamaya yazar.
 
 Kaydedilen yüzler, programın çalıştığı klasördeki `TrainedFaces` klasörüne `{öğrenci no}_1.png`, `{öğrenci no}_2.png` ... şeklinde kaydedilir. Program her açıldığında bu resimlerle tekrar eğitilir.
 
@@ -122,10 +147,11 @@ Kamera, tanıdığı öğrenciyi `Yoklama.Api` sunucusuna gönderir; öğretmen 
   bir sonraki açılışta gönderilir. Yoklamada gönderilen zaman gerçek tanıma anıdır.
 - Kuyruk dosyası bozulursa `.bozuk` uzantısıyla kenara alınır, program boş kuyrukla açılır ve uyarı gösterir.
 
-Sunucu adresi ve cihaz anahtarı programın yanındaki `sunucu.json` dosyasındadır (varsayılan: geliştirme sunucusu):
+Cihaz anahtarı programın yanındaki `sunucu.json` dosyasındadır. `adres` yazılmazsa Windows'ta `http://localhost:5000`,
+macOS'ta `http://localhost:5080` kullanılır; başka bir sunucu için eklenir:
 
 ```json
-{ "adres": "http://localhost:5000", "cihazAnahtari": "gelistirme-cihaz-anahtari" }
+{ "adres": "http://192.168.1.20:5000", "cihazAnahtari": "gelistirme-cihaz-anahtari" }
 ```
 
 Öğrencinin yoklaması kabul edilmek için derse eklenmiş olmalı (bkz. Öğrenci kaydı).
@@ -151,7 +177,7 @@ Kutudaki değer program kapanınca kaydedilmez; kalıcı değişiklik için `Thr
 - Yabancılar tanıdık biri olarak görünüyorsa değeri **düşür**.
 - Tanıdık kişiler "Bilinmiyor" çıkıyorsa değeri **yükselt**.
 
-Öğrenci kaydı `Kayit/OgrenciKayitForm.cs` dosyasındaki sabitlerle ayarlanır:
+Öğrenci kaydı `Kayit/OgrenciKayitPenceresi.cs` dosyasındaki sabitlerle ayarlanır:
 
 | Sabit | Varsayılan | Anlamı |
 |---|---|---|
@@ -164,25 +190,27 @@ Sürekli "bulanık" uyarısı çıkıyorsa `BulaniklikEsigi` değerini **düşü
 
 ## Proje yapısı
 
+Kamera programı (`WindowsFormsApp56`; klasör adı tarihsel, program artık Windows Forms değil):
+
 | Dosya | Görevi |
 |---|---|
-| `Form1.cs` | Ana ekran: kamera, oturum, sayaç, son gelenler, ayarlar |
-| `Tema.cs` | Ortak renkler, yazı tipleri, düğme stilleri ve başlık çubuğu (öğretmen programı ve başlatıcı da kullanır) |
-| `Arayuz/Bilesenler.cs` | Çizilen bileşenler: kart, rozet, anahtar, ilerleme çubuğu, kamera görüntüsü, son gelenler listesi, avatar |
+| `AnaPencere.cs` | Ana ekran: kamera, oturum, sayaç, son gelenler, ayarlar |
+| `Kamera.cs` | Kamerayı işletim sistemine uygun yolla açar (Windows: DirectShow, macOS: AVFoundation) |
+| `Arayuz/KameraGoruntusu.cs` | Kamera görüntüsü ve üstündeki çizimler: yüz çerçevesi, isim etiketi, rozetler, bildirim |
 | `BusinessRecognition.cs` | Karede yüz bulma, ekrana yazılacak etiketi (ad / test modu) oluşturma |
 | `Classifier_Train.cs` | Yüz kaydetme, LBPH eğitimi ve tanıma |
 | `TanimaSonucu.cs` | Tanıma sonucu: en yakın kişi, uzaklık, eşiği geçti mi |
 | `haarcascade_frontalface_default.xml` | OpenCV yüz bulma modeli |
-| `Kayit/OgrenciKayitForm.cs` | Öğrenci kayıt ekranı: bilgi ve rıza alma, yüz yakalama |
+| `Kayit/OgrenciKayitPenceresi.cs` | Öğrenci kayıt ekranı: bilgi ve rıza alma, yüz yakalama |
 | `Kayit/OgrenciKayitIstegi.cs` | Öğrenci bilgileri ve rıza durumu |
 | `Kayit/IOgrenciServisi.cs` | Öğrenci kayıtlarına erişim arayüzü |
 | `Kayit/YerelOgrenciServisi.cs` | Öğrenci kayıtlarını `ogrenciler.json` dosyasında tutar |
 | `Kayit/RizaMetni.cs` | KVKK açık rıza metni ve sürümü |
-| `Kayit/OgrenciListesiForm.cs` | Öğrenci listesi: yeni kayıt ve silme |
+| `Kayit/OgrenciListesiPenceresi.cs` | Öğrenci listesi: yeni kayıt, derslere ekleme ve silme |
 | `Kayit/OgrenciSilici.cs` | Öğrenciyi yüz görüntüleriyle birlikte siler, modeli yeniden eğitir |
 | `Kayit/DersSecimPaneli.cs` | Sunucudaki dersleri listeleyip seçtiren bölüm (kayıt ekranı ve "Derslere Ekle") |
-| `Kayit/DersSecimForm.cs` | Kayıtlı öğrenciyi derslere ekleme penceresi |
-| `Sunucu/SunucuAyarlari.cs` | `sunucu.json`'dan sunucu adresi ve cihaz anahtarı |
+| `Kayit/DersSecimPenceresi.cs` | Kayıtlı öğrenciyi derslere ekleme penceresi |
+| `Sunucu/SunucuAyarlari.cs` | `sunucu.json`'dan cihaz anahtarı ve (isteğe bağlı) sunucu adresi |
 | `Sunucu/YoklamaIstemcisi.cs` | Sunucu uçları: açık oturumlar, yoklama gönderme, öğrenci kaydetme/silme |
 | `Sunucu/GidenKutusu.cs` | Sunucuya gidecek işlerin diskte saklanan sırası (çevrimdışı kuyruk) |
 | `Sunucu/YoklamaGonderici.cs` | Art arda tanıma şartı, oturum başına tek yoklama |
@@ -193,10 +221,11 @@ Diğer projeler:
 | Klasör | Görevi |
 |---|---|
 | `Yoklama.Api` | Sunucu (ASP.NET Core, SQLite) |
-| `Yoklama.Ortak` | Sunucu ve programların ortak modelleri ve kuralları |
+| `Yoklama.Ortak` | Sunucu ve programların ortak modelleri ve kuralları (varsayılan sunucu adresi dahil) |
+| `Yoklama.Arayuz` | Masaüstü programlarının ortak görünümü (Avalonia): tema, kart, rozet, anahtar, mesaj pencereleri |
 | `Yoklama.Panel` | Öğretmen web paneli (React) |
-| `Yoklama.Ogretmen` | Öğretmen masaüstü programı (Windows Forms) |
-| `Yoklama.Baslatici` | Tek tıkla başlatıcı (`YoklamaSistemi.exe`); ana klasördeki `Yoklama Sistemi.cmd` bunu açar |
+| `Yoklama.Ogretmen` | Öğretmen masaüstü programı (Avalonia) |
+| `Yoklama.Baslatici` | Tek tıkla başlatıcı (`YoklamaSistemi`); ana klasördeki `Yoklama Sistemi.cmd` (Windows) ve `Yoklama Sistemi.command` (macOS) bunu açar |
 
 ## Bilinen eksikler
 

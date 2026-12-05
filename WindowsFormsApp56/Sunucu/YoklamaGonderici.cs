@@ -49,6 +49,18 @@ namespace WindowsFormsApp56
             _seriler.Remove(ogrenciNo);
         }
 
+        /// <summary>
+        /// Öğretmen öğrenciyi panelden "gelmedi" yapınca çağrılır: kamera onu yeniden tanırsa tekrar gönderilsin.
+        /// Kuyrukta hâlâ gönderilmeyi bekleyen işi varsa dokunulmaz (sunucu henüz görmedi).
+        /// </summary>
+        public void OturumdanUnut(int oturumId, string ogrenciNo)
+        {
+            foreach (var i in _kutu.Isler)
+                if (i.Tur == IsTuru.Yoklama && i.Yoklama.OturumId == oturumId && i.OgrenciNo == ogrenciNo) return;
+            _islenen.Remove((oturumId, ogrenciNo));
+            _seriler.Remove(ogrenciNo);
+        }
+
         /// <summary>Bir karede tanınan öğrenciyi bildirir. Kuyruğa yeni girdiyse true.</summary>
         public bool Tanindi(string ogrenciNo, double mesafe, DateTimeOffset zaman)
         {

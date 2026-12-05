@@ -97,6 +97,10 @@ namespace WindowsFormsApp56
         public Task<List<OgrenciDto>> DersOgrencileriniGetirAsync(int dersId) =>
             GetirAsync<List<OgrenciDto>>("api/dersler/" + dersId + "/ogrenciler", "Ders öğrencileri alınamadı");
 
+        /// <summary>GET /api/oturumlar/{id}/gelenler: öğretmenin düzeltmeleriyle birlikte güncel durum. Hata durumunda InvalidOperationException.</summary>
+        public Task<KameraOturumDurumuDto> OturumDurumunuGetirAsync(int oturumId) =>
+            GetirAsync<KameraOturumDurumuDto>("api/oturumlar/" + oturumId + "/gelenler", "Oturum durumu alınamadı");
+
         /// <summary>POST /api/dersler/{id}/ogrenciler. Zaten kayıtlıysa 200 (ZatenVardi).</summary>
         public async Task<GonderimYaniti> DerseEkleAsync(int dersId, string ogrenciNo)
         {
@@ -106,7 +110,7 @@ namespace WindowsFormsApp56
             return y;
         }
 
-        private async Task<T> GetirAsync<T>(string yol, string hataBasligi) where T : class, new()
+        private async Task<T> GetirAsync<T>(string yol, string hataBasligi) where T : class
         {
             HttpResponseMessage yanit;
             try
@@ -126,7 +130,8 @@ namespace WindowsFormsApp56
                     var (_, mesaj) = await HataOkuAsync(yanit);
                     throw new InvalidOperationException(hataBasligi + ": " + mesaj);
                 }
-                return await yanit.Content.ReadFromJsonAsync<T>(OrtakJson.Secenekler) ?? new T();
+                return await yanit.Content.ReadFromJsonAsync<T>(OrtakJson.Secenekler)
+                       ?? throw new InvalidOperationException(hataBasligi + ": sunucu boş yanıt döndü.");
             }
         }
 

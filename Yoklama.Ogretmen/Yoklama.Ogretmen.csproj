@@ -1,10 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- K4: öğretmenin masaüstü programı (web paneldeki işlerin Windows Forms karşılığı). -->
+  <!-- Öğretmenin masaüstü programı (web paneldeki temel işler); Avalonia ile Windows ve macOS'ta çalışır. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Yoklama.Ogretmen</RootNamespace>
@@ -14,17 +13,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Yoklama.Ortak\Yoklama.Ortak.csproj" />
+    <!-- Kamera programıyla aynı görünüm (tema ve bileşenler ortak kütüphaneden) -->
+    <ProjectReference Include="..\Yoklama.Arayuz\Yoklama.Arayuz.csproj" />
   </ItemGroup>
 
+  <!-- Sunucu adresi isteğe bağlı ogretmen.json'dan okunur (yoksa platformun varsayılanı); dosya varsa çıktıya kopyalanır -->
   <ItemGroup>
-    <!-- Kamera programıyla aynı görünüm: tema ve çizilen bileşenler oradan paylaşılır (kopya değil) -->
-    <Compile Include="..\WindowsFormsApp56\Tema.cs" Link="Paylasilan\Tema.cs" />
-    <Compile Include="..\WindowsFormsApp56\Arayuz\Bilesenler.cs" Link="Paylasilan\Bilesenler.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Sunucu adresi -->
-    <None Update="ogretmen.json">
+    <None Update="ogretmen.json" Condition="Exists('ogretmen.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

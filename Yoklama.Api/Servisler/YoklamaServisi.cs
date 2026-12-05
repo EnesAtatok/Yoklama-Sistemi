@@ -85,6 +85,23 @@ public sealed class YoklamaServisi(YoklamaDbContext db, YoklamaBildirici bildiri
             .Select(o => new AktifOturumDto(o.Id, o.DersId, o.Ders.Kod, o.Ders.Ad, o.Baslangic))
             .ToListAsync(ct);
 
+    /// <summary>Kamera için: oturumda şu an "geldi" olanlar ve dersin öğrenci sayısı.</summary>
+    public async Task<Sonuc<KameraOturumDurumuDto>> KameraOturumDurumuAsync(int oturumId, CancellationToken ct)
+    {
+        var oturum = await db.Oturumlar.AsNoTracking().FirstOrDefaultAsync(o => o.Id == oturumId, ct);
+        if (oturum is null)
+            return Hata.Bulunamadi(SorunKodlari.OturumBulunamadi, "Oturum bulunamadı.");
+
+        var toplam = await db.DersOgrencileri.CountAsync(x => x.DersId == oturum.DersId, ct);
+        var gelenler = await db.Yoklamalar.AsNoTracking()
+            .Where(y => y.OturumId == oturumId && y.Geldi)
+            .OrderByDescending(y => y.Zaman)
+            .Select(y => new GelenOgrenciDto(y.Ogrenci.OgrenciNo, y.Ogrenci.AdSoyad, y.Zaman, y.Kaynak))
+            .ToListAsync(ct);
+
+        return Sonuc<KameraOturumDurumuDto>.Tamam(new KameraOturumDurumuDto(oturum.Id, oturum.Durum, toplam, gelenler));
+    }
+
     public async Task<Sonuc<OturumYoklamaDto>> OturumYoklamasiAsync(ClaimsPrincipal kullanici, int oturumId, CancellationToken ct)
     {
         var oturum = await db.ErisilebilirOturumlar(kullanici).AsNoTracking()
@@ -146,9 +163,9 @@ public sealed class YoklamaServisi(YoklamaDbContext db, YoklamaBildirici bildiri
             return Hata.Bulunamadi(SorunKodlari.OgrenciBulunamadi, $"{no} numaralı öğrenci bulunamadı.");
 
         // Tekrar gönderim (çevrimdışı kuyruk): mevcut kayıt olduğu gibi döner. Öğretmenin "gelmedi"
-        // düzeltmesi de korunur; kamera onu geri çeviremez.
+        // düzeltmesi de korunur; yalnızca düzeltmeden SONRAKİ bir tanıma (yeni geliş) kaydı tekrar "geldi" yapar.
         var mevcut = await MevcutKayitAsync(oturum.Id, ogrenci, ct);
-        if (mevcut is not null)
+        if (mevcut is not null && !DuzeltmedenSonraGeldiMi(mevcut, istek.Zaman))
             return Sonuc<YoklamaKaydiDto>.Tamam(mevcut);
 
         if (!await db.DersOgrencileri.AnyAsync(x => x.DersId == oturum.DersId && x.OgrenciId == ogrenci.Id, ct))
@@ -166,6 +183,9 @@ public sealed class YoklamaServisi(YoklamaDbContext db, YoklamaBildirici bildiri
             return Hata.Kural(SorunKodlari.ZamanGecersiz, "Yoklama zamanı oturum başlangıcından önce.");
         if (oturum.Durum == OturumDurumu.Kapali && (oturum.Bitis is null || zaman > oturum.Bitis.Value + SaatToleransi))
             return Hata.Kural(SorunKodlari.OturumKapali, "Oturum kapalı ve yoklama zamanı oturum aralığının dışında.");
+
+        if (mevcut is not null)
+            return await YenidenGeldiAsync(mevcut.Id, ogrenci, zaman, istek.Mesafe, ct);
 
         var kayit = new YoklamaKaydi
         {
@@ -247,6 +267,34 @@ public sealed class YoklamaServisi(YoklamaDbContext db, YoklamaBildirici bildiri
             await bildirici.BildirAsync(dto);
             return Sonuc<YoklamaKaydiDto>.Tamam(dto);
         }
+    }
+
+    /// <summary>
+    /// Öğretmen kaydı "gelmedi" yaptıktan sonra kamera öğrenciyi yeniden tanıdı mı? Tanıma anı bilinmiyorsa
+    /// (zaman boş) ya da düzeltmeden önceyse bu, eski bir tanımanın tekrar gönderimidir ve öğretmenin kararı korunur.
+    /// </summary>
+    private static bool DuzeltmedenSonraGeldiMi(YoklamaKaydiDto mevcut, DateTimeOffset? tanimaAni) =>
+        !mevcut.Geldi && mevcut.DuzeltmeZamani is DateTime duzeltme && tanimaAni is DateTimeOffset z
+        && z.UtcDateTime > DateTime.SpecifyKind(duzeltme, DateTimeKind.Utc);
+
+    /// <summary>"Gelmedi" düzeltmesinden sonra kamerayla yeniden gelen öğrenci: kayıt tekrar "geldi" ve kaynağı kamera olur.</summary>
+    private async Task<Sonuc<YoklamaKaydiDto>> YenidenGeldiAsync(
+        int kayitId, Ogrenci ogrenci, DateTime zaman, double? mesafe, CancellationToken ct)
+    {
+        var kayit = await db.Yoklamalar.FirstAsync(y => y.Id == kayitId, ct);
+        if (kayit.Geldi) // bu arada öğretmen ya da başka bir istek "geldi" yaptı
+            return Sonuc<YoklamaKaydiDto>.Tamam(kayit.Dto(ogrenci));
+
+        // Düzelten öğretmen ve zamanı iz olarak kalır
+        kayit.Geldi = true;
+        kayit.Kaynak = YoklamaKaynagi.Kamera;
+        kayit.Zaman = zaman;
+        kayit.Mesafe = mesafe;
+        await db.SaveChangesAsync(ct);
+
+        var dto = kayit.Dto(ogrenci);
+        await bildirici.BildirAsync(dto);
+        return Sonuc<YoklamaKaydiDto>.Tamam(dto, yeni: true);
     }
 
     private async Task<YoklamaKaydiDto?> MevcutKayitAsync(int oturumId, Ogrenci ogrenci, CancellationToken ct)

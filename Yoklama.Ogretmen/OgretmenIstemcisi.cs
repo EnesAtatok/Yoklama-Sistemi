@@ -80,7 +80,10 @@ namespace Yoklama.Ogretmen
         public string Adres { get; }
         public OgretmenBilgisi Ogretmen { get; private set; }
 
-        /// <summary>ogretmen.json'daki adresi okur; dosya yoksa ya da bozuksa http://localhost:5000.</summary>
+        /// <summary>
+        /// ogretmen.json'daki "adres"i okur (isteğe bağlı dosya). Dosya ya da alan yoksa, bozuksa
+        /// <see cref="VarsayilanSunucu.Adres"/> (Windows'ta 5000, macOS'ta 5080 portu).
+        /// </summary>
         public static string AdresiOku(string klasor)
         {
             try
@@ -94,7 +97,7 @@ namespace Yoklama.Ogretmen
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is JsonException) { }
-            return "http://localhost:5000";
+            return VarsayilanSunucu.Adres;
         }
 
         public async Task GirisYapAsync(string eposta, string sifre)

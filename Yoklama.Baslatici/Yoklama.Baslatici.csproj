@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- K4: tek tıkla başlatıcı. Projeleri derler, sunucuyu açar, kamera ve öğretmen programlarını başlatır. -->
+  <!--
+    Tek tıkla başlatıcı (Avalonia: Windows ve macOS). Projeleri derler, sunucuyu açar, kamera ve öğretmen
+    programlarını başlatır. Windows'ta "Yoklama Sistemi.cmd", macOS'ta "Yoklama Sistemi.command" bunu açar.
+  -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Yoklama.Baslatici</RootNamespace>
@@ -13,8 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\WindowsFormsApp56\Tema.cs" Link="Paylasilan\Tema.cs" />
-    <Compile Include="..\WindowsFormsApp56\Arayuz\Bilesenler.cs" Link="Paylasilan\Bilesenler.cs" />
+    <ProjectReference Include="..\Yoklama.Ortak\Yoklama.Ortak.csproj" />
+    <ProjectReference Include="..\Yoklama.Arayuz\Yoklama.Arayuz.csproj" />
     <EmbeddedResource Include="yoklama.ico" LogicalName="yoklama.ico" />
   </ItemGroup>
 

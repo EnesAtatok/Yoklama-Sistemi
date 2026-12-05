@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Kamera, öğretmen ve başlatıcı programlarının ortak görünümü (Avalonia): tema, kart, rozet, anahtar,
+    mesaj pencereleri. Avalonia Windows ve macOS'ta aynı kodla çalışır.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Yoklama.Arayuz</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaSurumu)" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaSurumu)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaSurumu)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaSurumu)" />
+  </ItemGroup>
+
+</Project>

@@ -234,6 +234,17 @@ Hatalar: `404 DERS_BULUNAMADI` (başkasının ya da olmayan ders).
 [ { "id": 13, "dersId": 1, "dersKod": "BLM301", "dersAd": "Veritabanı Yönetim Sistemleri", "baslangic": "2026-12-01T11:44:02.621399Z" } ]
 ```
 
+### `GET /api/oturumlar/{id}/gelenler`
+**Kim:** kamera (sayaç ve "son gelenler", birkaç saniyede bir) · **Yetki:** cihaz anahtarı.
+Oturumda şu an `geldi: true` olan öğrenciler (en son gelen başta) ve dersin öğrenci sayısı. Öğretmenin panelden
+"gelmedi" yaptığı öğrenci listede **yer almaz**; kamera bunu görünce o öğrenciyi yeniden tanırsa tekrar gönderir.
+
+```json
+{ "oturumId": 13, "durum": "acik", "toplam": 21,
+  "gelenler": [ { "ogrenciNo": "1231602044", "adSoyad": "Emir Öztürk", "zaman": "2026-12-05T09:36:21Z", "kaynak": "kamera" } ] }
+```
+Hatalar: `404 OTURUM_BULUNAMADI`.
+
 ### `GET /api/oturumlar/{id}/yoklama`
 **Kim:** panel (canlı oturum, oturum detayı, geçmiş oturum) · **Yetki:** JWT.
 Dersin şu an kayıtlı **bütün** öğrencileri (numaraya göre sıralı) ve özet sayılar.
@@ -285,7 +296,10 @@ Yanıt `201` (yeni) ya da `200` (bu oturumda bu öğrenci için kayıt zaten var
 
 Kontrol sırası:
 1. Biçim (`400`) → oturum var mı (`404 OTURUM_BULUNAMADI`) → öğrenci var mı (`404 OGRENCI_BULUNAMADI`)
-2. **Kayıt zaten var mı → varsa `200` ve mevcut kayıt** (öğretmenin "gelmedi" düzeltmesi de korunur; kamera geri çeviremez)
+2. **Kayıt zaten var mı → varsa `200` ve mevcut kayıt** (öğretmenin "gelmedi" düzeltmesi de korunur). Tek istisna:
+   kayıt "gelmedi" düzeltmesiyse ve `zaman` **düzeltme zamanından sonraysa** öğrenci yeniden gelmiştir; kalan kontroller
+   (3-4) yapılır, kayıt tekrar `geldi: true`, `kaynak: "kamera"` olur ve `201` döner (`YoklamaAlindi` olayı gider).
+   `zaman` boşsa ya da düzeltmeden önceyse bu eski bir tanımanın tekrar gönderimidir, kayıt değişmez.
 3. Derse kayıtlı mı (`422 DERSE_KAYITLI_DEGIL`) → rıza var mı (`422 RIZA_YOK`)
 4. Zaman: ileri tarihli (`422 ZAMAN_GECERSIZ`), oturum başlangıcından önce (`422 ZAMAN_GECERSIZ`),
    oturum kapalı ve zaman bitişten sonra (`422 OTURUM_KAPALI`). Saat farkı için 2 dakika tolerans var.
@@ -471,7 +485,8 @@ Tablo ve alan adları taslak şemadakiyle aynıdır; eklenen alanlar **kalın**.
 - **Dersten çıkarılan öğrencinin** o dersteki eski yoklama kayıtları silinmez, ama öğrenci derse kayıtlı olmadığı
   sürece oturum yoklama listesinde, özet sayılarda ve raporlarda görünmez. Yeniden eklenirse eski kayıtları yine görünür.
 - **Elle düzeltme** kaydı silmez; yalnızca **son** düzeltme (kim, ne zaman) saklanır. İlk tanınma zamanı ve mesafe korunur.
-- **Kameranın tekrar gönderimi** öğretmenin kararını değiştiremez: kayıt varsa olduğu gibi döner.
+- **Kameranın tekrar gönderimi** öğretmenin kararını değiştiremez: kayıt varsa olduğu gibi döner. Düzeltmeden
+  **sonraki** bir tanıma ise yeni geliştir ve kaydı tekrar "geldi" yapar (düzelten öğretmen ve zamanı iz olarak kalır).
 - **Rıza tarihi** her zaman sunucu saatinden yazılır; istemcinin saatine güvenilmez.
 - **Raporlar** yalnızca kapalı oturumları sayar; açık (devam eden) oturum, bitirilene kadar rapora girmez.
 

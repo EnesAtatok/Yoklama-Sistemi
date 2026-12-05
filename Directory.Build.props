@@ -1,0 +1,6 @@
+<Project>
+  <!-- Bütün projelerde ortak: masaüstü programlarının (kamera, öğretmen, başlatıcı) arayüz kütüphanesi sürümü. -->
+  <PropertyGroup>
+    <AvaloniaSurumu>11.3.23</AvaloniaSurumu>
+  </PropertyGroup>
+</Project>

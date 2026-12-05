@@ -55,6 +55,69 @@ public sealed class ElleDuzeltmeTestleri
     }
 
     [Fact]
+    public async Task Gelmedi_duzeltmesinden_once_taninan_kayit_kuyruktan_gelirse_gelmedi_kalir()
+    {
+        using var u = new TestUygulamasi();
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        var oturum = await ayse.OturumAcAsync(TestVerisi.AyseDersId);
+        var kamera = u.CihazIstemcisi();
+        var tanima = DateTimeOffset.UtcNow;
+        await kamera.YoklamaGonderAsync(oturum.Id, TestVerisi.RizaliOgrenciNo, tanima);
+        await ayse.ElleDuzeltAsync(oturum.Id, TestVerisi.RizaliOgrenciId, geldi: false);
+
+        var tekrar = await kamera.YoklamaGonderAsync(oturum.Id, TestVerisi.RizaliOgrenciNo, tanima);
+
+        Assert.Equal(HttpStatusCode.OK, tekrar.StatusCode);
+        Assert.False((await tekrar.OkuAsync<YoklamaKaydiDto>()).Geldi);
+    }
+
+    [Fact]
+    public async Task Gelmedi_duzeltmesinden_sonra_kamera_yeniden_tanirsa_kayit_tekrar_geldi_olur()
+    {
+        using var u = new TestUygulamasi();
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        var oturum = await ayse.OturumAcAsync(TestVerisi.AyseDersId);
+        var kamera = u.CihazIstemcisi();
+        var ilk = await (await kamera.YoklamaGonderAsync(oturum.Id, TestVerisi.RizaliOgrenciNo, DateTimeOffset.UtcNow))
+            .OkuAsync<YoklamaKaydiDto>();
+        var duzeltme = await (await ayse.ElleDuzeltAsync(oturum.Id, TestVerisi.RizaliOgrenciId, geldi: false))
+            .OkuAsync<YoklamaKaydiDto>();
+
+        var yeniAn = new DateTimeOffset(DateTime.SpecifyKind(duzeltme.DuzeltmeZamani!.Value, DateTimeKind.Utc)).AddSeconds(5);
+        var yanit = await kamera.YoklamaGonderAsync(oturum.Id, TestVerisi.RizaliOgrenciNo, yeniAn, mesafe: 55);
+
+        Assert.Equal(HttpStatusCode.Created, yanit.StatusCode);
+        var dto = await yanit.OkuAsync<YoklamaKaydiDto>();
+        Assert.Equal(ilk.Id, dto.Id);
+        Assert.True(dto.Geldi);
+        Assert.Equal(YoklamaKaynagi.Kamera, dto.Kaynak);
+        Assert.Equal(55, dto.Mesafe);
+        Assert.Equal(TestVerisi.AyseId, dto.DuzeltenOgretmenId); // düzeltme izi kalır
+
+        var durum = await (await kamera.GetAsync($"/api/oturumlar/{oturum.Id}/gelenler")).OkuAsync<KameraOturumDurumuDto>();
+        Assert.Equal(TestVerisi.RizaliOgrenciNo, Assert.Single(durum.Gelenler).OgrenciNo);
+    }
+
+    [Fact]
+    public async Task Kamera_oturum_durumu_geri_alinan_ogrenciyi_gostermez()
+    {
+        using var u = new TestUygulamasi();
+        var ayse = await u.OgretmenIstemcisiAsync(TestVerisi.AyseEposta);
+        var oturum = await ayse.OturumAcAsync(TestVerisi.AyseDersId);
+        var kamera = u.CihazIstemcisi();
+        await kamera.YoklamaGonderAsync(oturum.Id, TestVerisi.RizaliOgrenciNo);
+
+        var once = await (await kamera.GetAsync($"/api/oturumlar/{oturum.Id}/gelenler")).OkuAsync<KameraOturumDurumuDto>();
+        await ayse.ElleDuzeltAsync(oturum.Id, TestVerisi.RizaliOgrenciId, geldi: false);
+        var sonra = await (await kamera.GetAsync($"/api/oturumlar/{oturum.Id}/gelenler")).OkuAsync<KameraOturumDurumuDto>();
+
+        Assert.Single(once.Gelenler);
+        Assert.Empty(sonra.Gelenler);
+        Assert.True(sonra.Toplam > 0);
+        Assert.Equal(HttpStatusCode.NotFound, (await kamera.GetAsync("/api/oturumlar/99999/gelenler")).StatusCode);
+    }
+
+    [Fact]
     public async Task Rizasiz_ogrenci_elle_isaretlenebilir()
     {
         using var u = new TestUygulamasi();

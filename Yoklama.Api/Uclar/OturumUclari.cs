@@ -33,6 +33,14 @@ internal static class OturumUclari
             .WithSummary("Açık oturumlar (kamera hangi oturuma yazacağını buradan seçer).")
             .Produces<List<AktifOturumDto>>();
 
+        g.MapGet("/{id:int}/gelenler", Gelenler)
+            .RequireAuthorization(Politikalar.Cihaz)
+            .WithName("KameraOturumDurumu")
+            .WithSummary("Kamera için oturumun güncel durumu: şu an 'geldi' olanlar ve dersin öğrenci sayısı. "
+                         + "Öğretmenin panelden geri aldığı öğrenci listede yer almaz.")
+            .Produces<KameraOturumDurumuDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         g.MapGet("/{id:int}/yoklama", Yoklama)
             .RequireAuthorization(Politikalar.Ogretmen)
             .WithName("OturumYoklamasi")
@@ -65,6 +73,12 @@ internal static class OturumUclari
 
     private static async Task<IResult> Aktif(YoklamaServisi s, CancellationToken ct) =>
         TypedResults.Ok(await s.AktifOturumlarAsync(ct));
+
+    private static async Task<IResult> Gelenler(int id, YoklamaServisi s, CancellationToken ct)
+    {
+        var sonuc = await s.KameraOturumDurumuAsync(id, ct);
+        return sonuc.Hata?.Yanit() ?? TypedResults.Ok(sonuc.Deger);
+    }
 
     private static async Task<IResult> Yoklama(int id, ClaimsPrincipal k, YoklamaServisi s, CancellationToken ct)
     {
