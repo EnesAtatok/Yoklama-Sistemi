@@ -66,6 +66,11 @@ Web paneldeki temel işlerin masaüstü karşılığı; kamera programıyla ayn�
 - **Canlı oturum**: gelen/toplam sayacı, öğrenci listesi (Tümü / Geldi / Gelmedi, arama), satırdan **Geldi İşaretle / Geri Al**,
   sağda **Son gelenler** ve gelişte sağ altta bildirim, **Oturumu Bitir**. **← Derslerim** (ya da Esc) oturumu kapatmadan geri döner.
 - Liste 3 saniyede bir sunucudan yenilenir (SignalR gerekmez).
+- **Müdür girişi** (geliştirme: `müdür@örnek.edu.tr` / `Müdür2026`, `appsettings.Development.json` → `Tohum:Mudur*`):
+  Derslerim yerine müdür paneli açılır. **Öğretmenler** kartlarında her öğretmenin verdiği dersler işaretlidir; bir dersi
+  işaretlemek onu o öğretmene verir (her dersin tek öğretmeni vardır, önceki öğretmen dersi artık görmez). **Ders Atama**
+  listesinden dersin öğretmeni seçilir, **Yeni Ders** ile ders oluşturulur. Açık oturumu olan ders atanamaz.
+  API: `/api/mudur/ogretmenler`, `/api/mudur/dersler` (GET/POST), `/api/mudur/dersler/{id}/ogretmen` (PUT).
 - Sunucu adresi varsayılan olarak Windows'ta `http://localhost:5000`, macOS'ta `http://localhost:5080`. Başka bir sunucu için
   `Yoklama.Ogretmen` klasörüne `{ "adres": "http://..." }` içerikli `ogretmen.json` dosyası koy (derlemede programın yanına kopyalanır).
 

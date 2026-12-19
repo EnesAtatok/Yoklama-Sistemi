@@ -42,6 +42,13 @@ internal static class VeritabaniKurulumu
 
         if (!app.Environment.IsDevelopment()) return;
 
+        var hasher = kapsam.ServiceProvider.GetRequiredService<IPasswordHasher<Ogretmen>>();
+        await OrnekVeriyiYukleAsync(app, db, hasher, logger);
+        await MuduruHazirlaAsync(app.Configuration, db, hasher, logger);
+    }
+
+    private static async Task OrnekVeriyiYukleAsync(WebApplication app, YoklamaDbContext db, IPasswordHasher<Ogretmen> hasher, ILogger logger)
+    {
         var yol = app.Configuration["Tohum:OrnekVeriYolu"];
         if (string.IsNullOrWhiteSpace(yol)) return;
 
@@ -53,7 +60,29 @@ internal static class VeritabaniKurulumu
         }
 
         var tamYol = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, yol));
-        var hasher = kapsam.ServiceProvider.GetRequiredService<IPasswordHasher<Ogretmen>>();
         await OrnekVeriTohumu.YukleAsync(db, tamYol, sifre, hasher, logger);
+    }
+
+    /// <summary>
+    /// Tohum:MudurEposta / Tohum:MudurSifresi verilmişse ve o e-postada hesap yoksa müdür hesabını açar.
+    /// Mevcut veritabanında da çalışır (örnek veri yalnızca boş veritabanına yüklenir). Var olan hesaba dokunmaz.
+    /// </summary>
+    private static async Task MuduruHazirlaAsync(IConfiguration ayarlar, YoklamaDbContext db, IPasswordHasher<Ogretmen> hasher, ILogger logger)
+    {
+        var eposta = ayarlar["Tohum:MudurEposta"]?.Trim().ToLowerInvariant();
+        var sifre = ayarlar["Tohum:MudurSifresi"];
+        if (string.IsNullOrEmpty(eposta) || string.IsNullOrEmpty(sifre)) return;
+        if (await db.Ogretmenler.AnyAsync(o => o.Eposta == eposta)) return;
+
+        var mudur = new Ogretmen
+        {
+            AdSoyad = ayarlar["Tohum:MudurAdSoyad"] is { Length: > 0 } ad ? ad : "Müdür",
+            Eposta = eposta,
+            Rol = Roller.Mudur
+        };
+        mudur.SifreHash = hasher.HashPassword(mudur, sifre);
+        db.Ogretmenler.Add(mudur);
+        await db.SaveChangesAsync();
+        logger.LogInformation("Müdür hesabı oluşturuldu: {Eposta}", eposta);
     }
 }

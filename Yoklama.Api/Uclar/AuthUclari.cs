@@ -23,7 +23,7 @@ internal static class AuthUclari
             .AllowAnonymous()
             .RequireRateLimiting(HizSiniri.GirisPolitikasi)
             .WithName("GirisYap")
-            .WithSummary("Öğretmen girişi; JWT döner. IP başına hız sınırı var (varsayılan dakikada 10 deneme), aşılınca 429.")
+            .WithSummary("Öğretmen ya da müdür girişi; JWT ve rol döner. IP başına hız sınırı var (varsayılan dakikada 10 deneme), aşılınca 429.")
             .Produces<GirisYaniti>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -63,6 +63,6 @@ internal static class AuthUclari
         }
 
         var (token, son) = jwt.Olustur(ogretmen);
-        return TypedResults.Ok(new GirisYaniti(token, son, ogretmen.Dto()));
+        return TypedResults.Ok(new GirisYaniti(token, son, ogretmen.Dto(), ogretmen.Rol));
     }
 }

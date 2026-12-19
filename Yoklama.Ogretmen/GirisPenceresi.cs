@@ -40,7 +40,7 @@ namespace Yoklama.Ogretmen
                 Children =
                 {
                     new Logo(44) { HorizontalAlignment = HorizontalAlignment.Center },
-                    new TextBlock { Text = "Öğretmen Girişi", FontSize = Tema.YaziBuyukBaslik, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 2) },
+                    new TextBlock { Text = "Öğretmen / Müdür Girişi", FontSize = Tema.YaziBuyukBaslik, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 2) },
                     new TextBlock { Text = "Yüz tanımalı yoklama sistemi", Foreground = Tema.SolukMetin, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 20) },
                     Tema.Etiket("E-posta"), txtEposta,
                     new Border { Height = 12 },

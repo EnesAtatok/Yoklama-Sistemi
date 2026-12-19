@@ -123,7 +123,8 @@ internal sealed class YetkiOperasyonFiltresi : IOperationFilter
         if (politikalar.Count == 0) return;
 
         var semalar = new List<string>();
-        if (politikalar.Contains(Politikalar.Ogretmen) || politikalar.Contains(Politikalar.OgretmenVeyaCihaz))
+        if (politikalar.Contains(Politikalar.Ogretmen) || politikalar.Contains(Politikalar.OgretmenVeyaCihaz) ||
+            politikalar.Contains(Politikalar.Mudur))
             semalar.Add(SwaggerKurulumu.BearerSemasi);
         if (politikalar.Contains(Politikalar.Cihaz) || politikalar.Contains(Politikalar.OgretmenVeyaCihaz))
             semalar.Add(SwaggerKurulumu.CihazSemasi);

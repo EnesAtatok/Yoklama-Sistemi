@@ -12,7 +12,7 @@ namespace Yoklama.Ogretmen
         static int Main(string[] args) => TemaliUygulama.Calistir<OgretmenUygulamasi>(args);
     }
 
-    /// <summary>Giriş → Derslerim; "Çıkış Yap" ya da süresi dolan oturum tekrar girişe döner.</summary>
+    /// <summary>Giriş → Derslerim (müdürse müdür paneli); "Çıkış Yap" ya da süresi dolan oturum tekrar girişe döner.</summary>
     public class OgretmenUygulamasi : TemaliUygulama
     {
         protected override void IlkPencereyiAc(IClassicDesktopStyleApplicationLifetime masaustu)
@@ -33,9 +33,12 @@ namespace Yoklama.Ogretmen
                     masaustu.MainWindow = giris;
                     if (!await giris.SonucAsync()) return;
 
-                    var dersler = new DerslerPenceresi(istemci);
-                    masaustu.MainWindow = dersler;
-                    if (await dersler.SonucAsync() != PencereSonucu.YenidenGiris) return;
+                    // Müdür: öğretmen ve ders yönetimi. Öğretmen: Derslerim.
+                    SonucluPencere<PencereSonucu> ana = istemci.MudurMu
+                        ? new MudurPenceresi(istemci)
+                        : new DerslerPenceresi(istemci);
+                    masaustu.MainWindow = ana;
+                    if (await ana.SonucAsync() != PencereSonucu.YenidenGiris) return;
 
                     istemci.CikisYap();
                 }

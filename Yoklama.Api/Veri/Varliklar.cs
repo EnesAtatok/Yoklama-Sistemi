@@ -12,8 +12,18 @@ public class Ogretmen
     public string Eposta { get; set; } = "";
     /// <summary>ASP.NET Core PasswordHasher çıktısı.</summary>
     public string SifreHash { get; set; } = "";
+    /// <summary><see cref="Roller.Ogretmen"/> ya da <see cref="Roller.Mudur"/>. Müdüre ders atanmaz.</summary>
+    public string Rol { get; set; } = Roller.Ogretmen;
 
     public List<Ders> Dersler { get; set; } = [];
+}
+
+/// <summary>Kullanıcı (Ogretmen tablosu) rolleri; veritabanında ve JWT "rol" talebinde bu değerler durur.</summary>
+public static class Roller
+{
+    public const string Ogretmen = "ogretmen";
+    /// <summary>Öğretmenleri ve dersleri yönetir: ders oluşturur, dersi öğretmene atar.</summary>
+    public const string Mudur = "mudur";
 }
 
 public class Ders

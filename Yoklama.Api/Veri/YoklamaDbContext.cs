@@ -28,6 +28,7 @@ public sealed class YoklamaDbContext(DbContextOptions<YoklamaDbContext> options)
             e.Property(x => x.AdSoyad).HasMaxLength(100).IsRequired();
             e.Property(x => x.Eposta).HasMaxLength(200).IsRequired();
             e.Property(x => x.SifreHash).IsRequired();
+            e.Property(x => x.Rol).HasMaxLength(10).IsRequired().HasDefaultValue(Roller.Ogretmen);
             e.HasIndex(x => x.Eposta).IsUnique();
         });
 

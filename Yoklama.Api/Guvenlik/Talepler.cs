@@ -21,4 +21,7 @@ public static class Talepler
 
     /// <summary>İstek geçerli bir cihaz anahtarıyla geldiyse true.</summary>
     public static bool CihazMi(this ClaimsPrincipal k) => k.HasClaim(Rol, CihazRolu);
+
+    /// <summary>JWT ile giriş yapmış müdürse true.</summary>
+    public static bool MudurMu(this ClaimsPrincipal k) => k.HasClaim(Rol, Veri.Roller.Mudur);
 }

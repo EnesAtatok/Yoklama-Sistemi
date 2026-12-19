@@ -255,11 +255,16 @@ public sealed class SwaggerTestleri
     [Fact]
     public async Task Development_varsayilaninda_acik_ayarla_kapatilabilir()
     {
-        // Tohum yolu boşaltılır: test kendi verisini kullanır.
-        using var acik = new OrtamUygulamasi("Development", new Dictionary<string, string?> { ["Tohum:OrnekVeriYolu"] = "" });
+        // Tohum yolu ve müdür tohumu boşaltılır: test kendi verisini kullanır.
+        using var acik = new OrtamUygulamasi("Development", new Dictionary<string, string?>
+        {
+            ["Tohum:OrnekVeriYolu"] = "",
+            ["Tohum:MudurEposta"] = ""
+        });
         using var kapali = new OrtamUygulamasi("Development", new Dictionary<string, string?>
         {
             ["Tohum:OrnekVeriYolu"] = "",
+            ["Tohum:MudurEposta"] = "",
             ["Swagger:Acik"] = "false"
         });
 

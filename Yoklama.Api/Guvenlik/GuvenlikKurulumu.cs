@@ -16,6 +16,8 @@ public static class Politikalar
     public const string Cihaz = "Cihaz";
     /// <summary>İkisinden biri yeterli.</summary>
     public const string OgretmenVeyaCihaz = "OgretmenVeyaCihaz";
+    /// <summary>Müdür paneli: JWT ile giriş yapmış, rolü "mudur" olan kullanıcı.</summary>
+    public const string Mudur = "Mudur";
 }
 
 internal static class GuvenlikKurulumu
@@ -76,7 +78,12 @@ internal static class GuvenlikKurulumu
             .AddPolicy(Politikalar.OgretmenVeyaCihaz, p => p
                 .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, CihazAnahtariIsleyici.Sema)
                 .RequireAuthenticatedUser()
-                .RequireAssertion(c => c.User.OgretmenIdGetir() is not null || c.User.CihazMi()));
+                .RequireAssertion(c => c.User.OgretmenIdGetir() is not null || c.User.CihazMi()))
+            .AddPolicy(Politikalar.Mudur, p => p
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(Talepler.OgretmenId)
+                .RequireClaim(Talepler.Rol, Veri.Roller.Mudur));
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemYetkiSonucuIsleyici>();
 

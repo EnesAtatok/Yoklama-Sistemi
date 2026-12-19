@@ -26,7 +26,8 @@ public sealed class JwtServisi(IOptions<JwtAyarlari> ayarlar, TimeProvider saat)
             [
                 new Claim(Talepler.OgretmenId, ogretmen.Id.ToString(CultureInfo.InvariantCulture)),
                 new Claim(Talepler.Eposta, ogretmen.Eposta),
-                new Claim(Talepler.AdSoyad, ogretmen.AdSoyad)
+                new Claim(Talepler.AdSoyad, ogretmen.AdSoyad),
+                new Claim(Talepler.Rol, ogretmen.Rol)
             ]),
             SigningCredentials = new SigningCredentials(a.ImzaAnahtari(), SecurityAlgorithms.HmacSha256)
         };

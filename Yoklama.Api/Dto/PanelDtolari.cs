@@ -13,8 +13,9 @@ public sealed class GirisIstegi
 /// <summary>Başarılı giriş yanıtı.</summary>
 /// <param name="Token">JWT. Panel uçlarında "Authorization: Bearer {token}", hub'da access_token sorgu parametresi.</param>
 /// <param name="SonGecerlilik">Token'ın geçerliliğinin bittiği an (UTC).</param>
-/// <param name="Ogretmen">Giriş yapan öğretmen.</param>
-public sealed record GirisYaniti(string Token, DateTime SonGecerlilik, OgretmenDto Ogretmen);
+/// <param name="Ogretmen">Giriş yapan kullanıcı (öğretmen ya da müdür).</param>
+/// <param name="Rol">"ogretmen" ya da "mudur". Müdür, /api/mudur uçlarını kullanır; kendisine ders atanmaz.</param>
+public sealed record GirisYaniti(string Token, DateTime SonGecerlilik, OgretmenDto Ogretmen, string Rol);
 
 public sealed record OgretmenDto(int Id, string AdSoyad, string Eposta);
 

@@ -14,6 +14,7 @@ public static class SorunKodlari
     public const string YetkiYok = "YETKI_YOK";
     public const string Bulunamadi = "BULUNAMADI";
     public const string DersBulunamadi = "DERS_BULUNAMADI";
+    public const string DersKoduKullanimda = "DERS_KODU_KULLANIMDA";
     public const string OturumBulunamadi = "OTURUM_BULUNAMADI";
     public const string OgrenciBulunamadi = "OGRENCI_BULUNAMADI";
     public const string OgrenciNoKullanimda = "OGRENCI_NO_KULLANIMDA";

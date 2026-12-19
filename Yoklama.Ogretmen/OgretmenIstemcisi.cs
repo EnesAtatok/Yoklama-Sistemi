@@ -25,6 +25,20 @@ namespace Yoklama.Ogretmen
         public string Token { get; set; }
         public DateTime SonGecerlilik { get; set; }
         public OgretmenBilgisi Ogretmen { get; set; }
+        /// <summary>"ogretmen" ya da "mudur".</summary>
+        public string Rol { get; set; }
+    }
+
+    /// <summary>Müdür panelindeki ders (GET /api/mudur/dersler).</summary>
+    public class MudurDersi
+    {
+        public int Id { get; set; }
+        public string Kod { get; set; }
+        public string Ad { get; set; }
+        public int OgretmenId { get; set; }
+        public string OgretmenAdSoyad { get; set; }
+        public int OgrenciSayisi { get; set; }
+        public bool AcikOturumVar { get; set; }
     }
 
     public class DersBilgisi
@@ -80,6 +94,9 @@ namespace Yoklama.Ogretmen
         public string Adres { get; }
         public OgretmenBilgisi Ogretmen { get; private set; }
 
+        /// <summary>Giriş yapan müdürse true: Derslerim yerine müdür paneli açılır.</summary>
+        public bool MudurMu { get; private set; }
+
         /// <summary>
         /// ogretmen.json'daki "adres"i okur (isteğe bağlı dosya). Dosya ya da alan yoksa, bozuksa
         /// <see cref="VarsayilanSunucu.Adres"/> (Windows'ta 5000, macOS'ta 5080 portu).
@@ -109,6 +126,7 @@ namespace Yoklama.Ogretmen
                 var giris = await y.Content.ReadFromJsonAsync<GirisYaniti>(OrtakJson.Secenekler);
                 _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", giris.Token);
                 Ogretmen = giris.Ogretmen;
+                MudurMu = giris.Rol == "mudur";
             }
         }
 
@@ -116,6 +134,32 @@ namespace Yoklama.Ogretmen
         {
             _http.DefaultRequestHeaders.Authorization = null;
             Ogretmen = null;
+            MudurMu = false;
+        }
+
+        // --- Müdür uçları ---
+
+        /// <summary>Bütün öğretmenler (müdür hariç), ada göre sıralı.</summary>
+        public Task<List<OgretmenBilgisi>> MudurOgretmenleriGetirAsync() =>
+            GetirAsync<List<OgretmenBilgisi>>("api/mudur/ogretmenler", "Öğretmenler alınamadı");
+
+        /// <summary>Bütün dersler ve öğretmenleri, koda göre sıralı.</summary>
+        public Task<List<MudurDersi>> MudurDersleriGetirAsync() =>
+            GetirAsync<List<MudurDersi>>("api/mudur/dersler", "Dersler alınamadı");
+
+        /// <summary>Dersi öğretmene atar; ders önceki öğretmenden alınır.</summary>
+        public async Task<MudurDersi> DersAtaAsync(int dersId, int ogretmenId)
+        {
+            using (var y = await GonderAsync(() => _http.PutAsJsonAsync("api/mudur/dersler/" + dersId + "/ogretmen",
+                new { ogretmenId }, OrtakJson.Secenekler), "Ders atanamadı"))
+                return await y.Content.ReadFromJsonAsync<MudurDersi>(OrtakJson.Secenekler);
+        }
+
+        public async Task<MudurDersi> DersOlusturAsync(string kod, string ad, int ogretmenId)
+        {
+            using (var y = await GonderAsync(() => _http.PostAsJsonAsync("api/mudur/dersler",
+                new { kod, ad, ogretmenId }, OrtakJson.Secenekler), "Ders oluşturulamadı"))
+                return await y.Content.ReadFromJsonAsync<MudurDersi>(OrtakJson.Secenekler);
         }
 
         public Task<List<DersBilgisi>> DersleriGetirAsync() =>

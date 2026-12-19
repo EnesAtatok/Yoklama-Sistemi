@@ -67,6 +67,7 @@ app.MapOturumUclari();
 app.MapYoklamaUclari();
 app.MapOgrenciUclari();
 app.MapRaporUclari();
+app.MapMudurUclari();
 app.MapHub<YoklamaHub>(YoklamaHub.Yol).RequireAuthorization(Politikalar.Ogretmen);
 app.MapSpaYedegi();
 

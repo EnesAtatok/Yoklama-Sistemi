@@ -108,6 +108,13 @@ namespace Yoklama.Api.Veri.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("ogretmen");
+
                     b.Property<string>("SifreHash")
                         .IsRequired()
                         .HasColumnType("TEXT");
