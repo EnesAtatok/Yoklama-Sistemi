@@ -240,6 +240,8 @@ namespace Yoklama.Ogretmen
                 }
             };
             aciklama.IsVisible = !string.IsNullOrEmpty(aciklama.Text);
+            // İçerik panel olduğu için ekran okuyucu adı elle verilir (yoksa "StackPanel" okunur)
+            Avalonia.Automation.AutomationProperties.SetName(kutu, ogretmen.AdSoyad + ": " + ders.Kod + " " + ders.Ad);
             // Click yalnızca kullanıcı tıklayınca gelir (IsChecked'i kodla ayarlamak tetiklemez)
             kutu.Click += async (s, e) => await DersIsaretlendiAsync(ogretmen, ders, kutu);
             return kutu;
