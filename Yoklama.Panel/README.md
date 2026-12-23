@@ -7,14 +7,15 @@ Yoklama Sistemi projesinin **K3 (Öğretmen Paneli)** bileşenidir. React, Vite 
 - **Öğretmen Girişi (`POST /api/auth/giris`):** JWT tabanlı kimlik doğrulama; her öğretmen yalnızca kendisine tanımlı dersleri görür.
 - **Ders Listesi ve Oturum Yönetimi (`GET /api/dersler`, `GET /api/dersler/{id}/ogrenciler`, `POST /api/oturumlar`, `POST /api/oturumlar/{id}/bitir`):** Derse kayıtlı öğrencilerin ve KVKK açık rıza durumlarının görüntülenmesi, yeni yoklama oturumu başlatma ve açık oturumu sonlandırma.
 - **Derse Öğrenci Ekleme / Çıkarma (`POST /api/dersler/{id}/ogrenciler`, `DELETE /api/dersler/{id}/ogrenciler/{ogrenciId}`):** Derslerim → **Öğrenci Listesi** penceresinden, kamera bilgisayarında kaydedilmiş öğrenci numarasıyla derse eklenir ya da dersten çıkarılır. Dersten çıkarmak eski yoklama kayıtlarını silmez.
-- **Canlı Oturum Ekranı (`/hub/yoklama` — `YoklamaAlindi`):** Oturum açıldığında dersin öğrencileri *Gelmedi* olarak listelenir; SignalR üzerinden gelen `YoklamaAlindi` olaylarıyla sayfa yenilenmeden anlık olarak *Geldi* durumuna, saat ve mesafe bilgisiyle güncellenir.
+- **Müdür Paneli (`/api/mudur/...`):** Müdür hesabıyla girilince derslere öğretmen atama ve yeni ders oluşturma ekranı açılır (yalnızca API modu).
+- **Canlı Oturum Ekranı (`/hub/yoklama` — `YoklamaAlindi`, `YoklamaGeriAlindi`, `OturumListesiDegisti`, `OturumBitti`):** Oturum açıldığında dersin öğrencileri *Gelmedi* olarak listelenir; SignalR üzerinden gelen `YoklamaAlindi` olaylarıyla sayfa yenilenmeden anlık olarak *Geldi* durumuna, saat ve mesafe bilgisiyle güncellenir.
 - **Elle Düzeltme ve Geçmiş Oturumlar (`GET /api/oturumlar/{id}/yoklama`, `PUT /api/oturumlar/{id}/yoklama/{ogrenciId}`):** Yanlış tanımayı geri alma, KVKK rızası olmayan veya kamerada tanınmayan öğrencileri *Elle* olarak işaretleme ve geçmiş oturumları ders bazında inceleme.
 
 > **Not:** Raporlama ve Excel'e aktarma ekranları (`GET /api/raporlar/ders/{id}`, `GET /api/raporlar/ders/{id}/excel`) iş bölümüne göre **K4** kapsamındadır. `src/api/swagger-types.d.ts`, `src/App.tsx` ve `src/components/UstMenu.tsx` içinde K4 entegrasyon noktaları hazır bırakılmıştır.
 
 ## Kurulum ve Çalıştırma
 
-Gereksinim: Node.js 18+
+Gereksinim: Node.js 20+
 
 ```powershell
 cd Yoklama.Panel
@@ -28,6 +29,7 @@ Tarayıcıda `http://localhost:5173` adresinden açılır.
 
 Sunucu (`Yoklama.Api` — K2) hazır olmadan geliştirme ve demo yapılabilmesi için panel doğrudan `../docs/test-verisi/ornek-veri.json` dosyasını okuyan **Sahte Veri Modu** ile birlikte gelir:
 
+- Sahte veri modu **yalnızca `npm run dev` ile** vardır. Yayın derlemesi (`npm run build`) `.env` ne derse desin gerçek sunucuya bağlanır ve mod seçiciyi göstermez.
 - Giriş ekranının üstündeki seçiciden **Sahte Veri Modu** veya **Gerçek Sunucu (API)** seçilebilir.
 - Varsayılan davranışı ortam değişkeniyle sabitlemek için `.env.example` dosyasını `.env` olarak kopyalayıp `VITE_VERI_KAYNAGI=api` ve `VITE_API_PROXY_TARGET=http://localhost:5000` değerlerini düzenleyebilirsiniz.
 - Sahte veri modunda örnek öğretmen hesapları:

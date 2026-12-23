@@ -97,7 +97,7 @@ Bütün hatalar `application/problem+json` (RFC 9457 ProblemDetails) ve üç ek 
 |---|---|---|
 | 201 / 200 | Kaydedildi / zaten vardı | Kuyruktan sil |
 | 401 | Cihaz anahtarı yanlış ya da yok | Kuyrukta tut, yöneticiyi uyar (kayıt geçersiz değil, ayar yanlış) |
-| 401 dışındaki 4xx (400, 404, 409, 422) | Kalıcı ret | Kuyruktan sil, `kod` ve `mesaj`ı logla |
+| 401 dışındaki 4xx (400, 404, 409, 422) | Kalıcı ret | Kuyruktan sil, `kod` ve `mesaj`ı logla. Öğrenci kaydı `OGRENCI_NO_KULLANIMDA` aldıysa o numaranın yoklama ve ders kayıtlarını gönderme (numara başkasının) |
 | 5xx, zaman aşımı, ağ hatası | Geçici | Kuyrukta tut, sonra tekrar dene |
 
 ---

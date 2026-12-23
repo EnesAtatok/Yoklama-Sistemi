@@ -24,6 +24,11 @@ namespace WindowsFormsApp56
         public int? DersId { get; set; }
         /// <summary>Tur = DerseEkle ise dersin kodu (yalnızca ekranda göstermek için).</summary>
         public string DersKod { get; set; }
+        /// <summary>
+        /// Tur = OgrenciSil ise silinen öğrencinin kameradaki adı. Doluysa silmeden önce sunucudaki adla karşılaştırılır:
+        /// numara sunucuda başka birine aitse o kişinin kaydı silinmez. Eski kuyruk dosyalarında boştur.
+        /// </summary>
+        public string AdSoyad { get; set; }
         public DateTimeOffset Eklenme { get; set; }
     }
 
@@ -40,6 +45,8 @@ namespace WindowsFormsApp56
     ///   silme hep en sonda gider.
     /// - Ağ hatası, 5xx ve 401'de iş ve arkasındakiler bekler; diğer 4xx'lerde iş kuyruktan çıkar
     ///   (docs/api-sozlesmesi.md, "Kameranın çevrimdışı kuyruğu için kural").
+    /// - Öğrencinin numarası sunucuda başka birine aitse (OGRENCI_NO_KULLANIMDA) o numaranın yoklama ve ders
+    ///   işleri gönderilmez: yoksa sunucudaki diğer kişi "geldi" görünürdü.
     /// - Her değişiklik hemen diske yazılır; program kapanıp açılınca kalan işler gönderilir.
     /// Dosyada öğrenci no ve ad bulunur (kişisel veri): TrainedFaces klasöründe durur, repoya girmez.
     /// Bütün metotlar arayüz iş parçacığından çağrılmalı (kilit yok).
@@ -50,6 +57,8 @@ namespace WindowsFormsApp56
 
         private readonly string _dosyaYolu;
         private readonly List<BekleyenIs> _isler;
+        /// <summary>Sunucuda başka bir ad soyadla kayıtlı olduğu öğrenilen numaralar.</summary>
+        private readonly HashSet<string> _cakisanNumaralar = new HashSet<string>(StringComparer.Ordinal);
         private bool _calisiyor;
 
         public GidenKutusu(string klasor)
@@ -66,6 +75,12 @@ namespace WindowsFormsApp56
 
         public IReadOnlyList<BekleyenIs> Isler => _isler;
 
+        /// <summary>
+        /// Numara sunucuda başka birine mi ait? Diske yazılmaz: program her açılışta öğrencileri yeniden bildirdiği için
+        /// (SunuculuOgrenciServisi.SunucuyaEsitle) çakışma, o öğrencinin yoklamasından önce yeniden öğrenilir.
+        /// </summary>
+        public bool NumaraCakisiyor(string ogrenciNo) => ogrenciNo != null && _cakisanNumaralar.Contains(ogrenciNo);
+
         public void Ekle(BekleyenIs isim)
         {
             if (isim == null) throw new ArgumentNullException(nameof(isim));
@@ -80,6 +95,7 @@ namespace WindowsFormsApp56
         /// </summary>
         public int OgrenciIsleriniKaldir(string ogrenciNo)
         {
+            _cakisanNumaralar.Remove(ogrenciNo); // aynı numara doğru adla yeniden kaydedilebilir
             int n = _isler.RemoveAll(i => i.Tur != IsTuru.OgrenciSil &&
                                           string.Equals(i.OgrenciNo, ogrenciNo, StringComparison.Ordinal));
             if (n > 0) Yaz();
@@ -102,6 +118,7 @@ namespace WindowsFormsApp56
 
                     if (yanit.Durum == GonderimDurumu.Gecici || yanit.Durum == GonderimDurumu.AnahtarHatali)
                         break;
+                    if (isim.Tur == IsTuru.OgrenciKaydet) CakismayiIsle(isim, yanit);
                     // Gönderim sırasında iş kaldırılmış olabilir (ör. öğrenci silindi); o yüzden nesneyle sil
                     _isler.Remove(isim);
                     Yaz();
@@ -114,13 +131,47 @@ namespace WindowsFormsApp56
             return olaylar;
         }
 
-        private static Task<GonderimYaniti> GonderAsync(YoklamaIstemcisi istemci, BekleyenIs isim)
+        private void CakismayiIsle(BekleyenIs isim, GonderimYaniti yanit)
         {
+            if (yanit.Durum != GonderimDurumu.Reddedildi) _cakisanNumaralar.Remove(isim.OgrenciNo);
+            else if (yanit.Kod == YoklamaIstemcisi.NumaraKullanimda && _isler.Contains(isim)) // bu arada silinmediyse
+                _cakisanNumaralar.Add(isim.OgrenciNo);
+        }
+
+        private static GonderimYaniti CakismaYaniti(string mesaj) => new GonderimYaniti
+        {
+            Durum = GonderimDurumu.Reddedildi, Kod = YoklamaIstemcisi.NumaraKullanimda, Mesaj = mesaj
+        };
+
+        /// <summary>Numara sunucuda başka bir ada kayıtlıysa silmez; o kişinin yoklama geçmişi kaybolmasın.</summary>
+        private static async Task<GonderimYaniti> SilAsync(YoklamaIstemcisi istemci, BekleyenIs isim)
+        {
+            if (!string.IsNullOrWhiteSpace(isim.AdSoyad))
+            {
+                var y = await istemci.OgrenciGetirAsync(isim.OgrenciNo);
+                if (y.Ogrenci == null) return y; // yok (zaten silinmiş), ulaşılamadı ya da anahtar hatalı
+                if (!AyniAd(y.Ogrenci.AdSoyad, isim.AdSoyad))
+                    return CakismaYaniti("Numara sunucuda başka bir ad soyadla kayıtlı; o kişinin kaydı silinmedi.");
+            }
+            return await istemci.OgrenciSilAsync(isim.OgrenciNo);
+        }
+
+        /// <summary>Sunucuyla aynı kural: baştaki/sondaki boşluklar atılır, aradakiler teke iner.</summary>
+        private static bool AyniAd(string a, string b) => string.Equals(BosluklariDuzenle(a), BosluklariDuzenle(b), StringComparison.Ordinal);
+
+        private static string BosluklariDuzenle(string ad) =>
+            string.Join(" ", (ad ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+
+        private Task<GonderimYaniti> GonderAsync(YoklamaIstemcisi istemci, BekleyenIs isim)
+        {
+            if ((isim.Tur == IsTuru.Yoklama || isim.Tur == IsTuru.DerseEkle) && NumaraCakisiyor(isim.OgrenciNo))
+                return Task.FromResult(CakismaYaniti("Numara sunucuda başka bir ad soyadla kayıtlı; o kişiye yazılmasın diye gönderilmedi."));
+
             switch (isim.Tur)
             {
                 case IsTuru.Yoklama: return istemci.YoklamaGonderAsync(isim.Yoklama);
                 case IsTuru.OgrenciKaydet: return istemci.OgrenciKaydetAsync(isim.Ogrenci);
-                case IsTuru.OgrenciSil: return istemci.OgrenciSilAsync(isim.OgrenciNo);
+                case IsTuru.OgrenciSil: return SilAsync(istemci, isim);
                 case IsTuru.DerseEkle: return istemci.DerseEkleAsync(isim.DersId.Value, isim.OgrenciNo);
                 default:
                     return Task.FromResult(new GonderimYaniti

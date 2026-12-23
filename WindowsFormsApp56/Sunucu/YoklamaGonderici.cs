@@ -8,6 +8,8 @@ namespace WindowsFormsApp56
     /// Tanınan öğrencileri seçili oturum için gönderim kuyruğuna (<see cref="GidenKutusu"/>) ekler.
     /// - Bir öğrenci <see cref="GerekliKareSayisi"/> kare üst üste tanınınca kuyruğa girer (tek karelik yanlış tanıma gitmesin).
     /// - Her öğrenci bir oturum için bir kez kuyruğa girer; sunucu tekrar gönderimi zaten 200 ile karşılar.
+    /// - Sonradan düzelebilecek bir nedenle reddedilen öğrenci (derse kayıtlı değil, rıza yok...) hâlâ kameradaysa
+    ///   <see cref="RetSonrasiBekleme"/> sonra yeniden denenir.
     /// Bütün metotlar arayüz iş parçacığından çağrılmalı (kilit yok).
     /// </summary>
     public class YoklamaGonderici
@@ -18,11 +20,16 @@ namespace WindowsFormsApp56
         /// <summary>Bu süre görülmeyen öğrencinin sayacı sıfırlanır.</summary>
         public TimeSpan SeriZamanAsimi { get; set; } = TimeSpan.FromSeconds(1.5);
 
+        /// <summary>Reddedilen öğrencinin yeniden gönderilmesi için en az bekleme (her karede tekrar denenmesin).</summary>
+        public TimeSpan RetSonrasiBekleme { get; set; } = TimeSpan.FromSeconds(30);
+
         private readonly GidenKutusu _kutu;
         private readonly Dictionary<string, (int sayi, DateTimeOffset son, double enIyiMesafe)> _seriler =
             new Dictionary<string, (int, DateTimeOffset, double)>();
         /// <summary>Kuyruğa girmiş (oturumId, öğrenci no) çiftleri.</summary>
         private readonly HashSet<(int, string)> _islenen = new HashSet<(int, string)>();
+        /// <summary>Reddedilenler: bu andan önce yeniden kuyruğa girmez.</summary>
+        private readonly Dictionary<(int, string), DateTimeOffset> _bekleyenler = new Dictionary<(int, string), DateTimeOffset>();
 
         public YoklamaGonderici(GidenKutusu kutu)
         {
@@ -47,6 +54,8 @@ namespace WindowsFormsApp56
         {
             _islenen.RemoveWhere(x => x.Item2 == ogrenciNo);
             _seriler.Remove(ogrenciNo);
+            foreach (var anahtar in new List<(int, string)>(_bekleyenler.Keys))
+                if (anahtar.Item2 == ogrenciNo) _bekleyenler.Remove(anahtar);
         }
 
         /// <summary>
@@ -61,12 +70,29 @@ namespace WindowsFormsApp56
             _seriler.Remove(ogrenciNo);
         }
 
+        /// <summary>
+        /// Sunucu yoklamayı reddedince çağrılır. Neden bu arada düzelebilecek türdense (öğretmen öğrenciyi derse ekler,
+        /// rıza verilir...) öğrenci aynı oturumda yeniden gönderilebilir. Diğer retler (zaman, oturum kapalı) kesindir.
+        /// </summary>
+        public void Reddedildi(int oturumId, string ogrenciNo, string kod, DateTimeOffset simdi)
+        {
+            if (kod != "DERSE_KAYITLI_DEGIL" && kod != "RIZA_YOK" && kod != "OGRENCI_BULUNAMADI") return;
+            _islenen.Remove((oturumId, ogrenciNo));
+            _bekleyenler[(oturumId, ogrenciNo)] = simdi + RetSonrasiBekleme;
+        }
+
         /// <summary>Bir karede tanınan öğrenciyi bildirir. Kuyruğa yeni girdiyse true.</summary>
         public bool Tanindi(string ogrenciNo, double mesafe, DateTimeOffset zaman)
         {
             if (OturumId == null || !OgrenciNoKurali.GecerliMi(ogrenciNo)) return false;
             int oturum = OturumId.Value;
             if (_islenen.Contains((oturum, ogrenciNo))) return false;
+            if (_kutu.NumaraCakisiyor(ogrenciNo)) return false; // sunucuda bu numara başka birinin
+            if (_bekleyenler.TryGetValue((oturum, ogrenciNo), out var enErken))
+            {
+                if (zaman < enErken) return false;
+                _bekleyenler.Remove((oturum, ogrenciNo));
+            }
 
             if (_seriler.TryGetValue(ogrenciNo, out var seri) && zaman - seri.son <= SeriZamanAsimi)
                 seri = (seri.sayi + 1, zaman, Math.Min(seri.enIyiMesafe, mesafe));

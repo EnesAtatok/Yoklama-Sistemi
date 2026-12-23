@@ -48,6 +48,9 @@ namespace WindowsFormsApp56
     /// <summary>Kameranın sunucu uçları (cihaz anahtarıyla).</summary>
     public class YoklamaIstemcisi : IDisposable
     {
+        /// <summary>409: numara sunucuda başka bir ad soyadla kayıtlı.</summary>
+        public const string NumaraKullanimda = "OGRENCI_NO_KULLANIMDA";
+
         private readonly HttpClient _http;
 
         public YoklamaIstemcisi(SunucuAyarlari ayar)
@@ -148,6 +151,20 @@ namespace WindowsFormsApp56
         {
             var (y, govde) = await GonderAsync(() => _http.PostAsJsonAsync("api/ogrenciler", istek, OrtakJson.Secenekler));
             if (govde != null) y.Ogrenci = Oku<OgrenciDto>(govde);
+            return y;
+        }
+
+        /// <summary>
+        /// GET /api/ogrenciler/{no}. Hata atmaz. Öğrenci varsa Ogrenci dolu gelir; yoksa ZatenVardi ("zaten silinmiş")
+        /// ve Ogrenci null; yanıt okunamazsa Gecici.
+        /// </summary>
+        public async Task<GonderimYaniti> OgrenciGetirAsync(string ogrenciNo)
+        {
+            var (y, govde) = await GonderAsync(() => _http.GetAsync("api/ogrenciler/" + Uri.EscapeDataString(ogrenciNo)));
+            if (y.Durum == GonderimDurumu.Reddedildi && y.Kod == "OGRENCI_BULUNAMADI")
+                y.Durum = GonderimDurumu.ZatenVardi;
+            else if (y.Durum == GonderimDurumu.ZatenVardi && (y.Ogrenci = Oku<OgrenciDto>(govde)) == null)
+                y = new GonderimYaniti { Durum = GonderimDurumu.Gecici, Mesaj = "Sunucunun yanıtı okunamadı." };
             return y;
         }
 

@@ -5,6 +5,7 @@
 
 export type OturumDurumu = 'acik' | 'kapali';
 export type YoklamaKaynagi = 'kamera' | 'elle';
+export type KullaniciRolu = 'ogretmen' | 'mudur';
 
 export interface components {
   schemas: {
@@ -20,6 +21,21 @@ export interface components {
     GirisYaniti: {
       token: string;
       ogretmen: components['schemas']['OgretmenDto'];
+      rol: KullaniciRolu;
+    };
+    MudurOgretmenDto: {
+      id: number;
+      adSoyad: string;
+      eposta: string;
+    };
+    MudurDersDto: {
+      id: number;
+      kod: string;
+      ad: string;
+      ogretmenId: number;
+      ogretmenAdSoyad: string;
+      ogrenciSayisi: number;
+      acikOturumVar: boolean;
     };
     DersDto: {
       id: number;
@@ -140,6 +156,8 @@ export interface paths {
 
 // Uygulama içinde kullanılan temel tipler
 export type Ogretmen = components['schemas']['OgretmenDto'];
+export type MudurOgretmeni = components['schemas']['MudurOgretmenDto'];
+export type MudurDersi = components['schemas']['MudurDersDto'];
 export type GirisIstegi = components['schemas']['GirisIstegi'];
 export type GirisYaniti = components['schemas']['GirisYaniti'];
 export type Ders = components['schemas']['DersDto'];

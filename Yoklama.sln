@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Yoklama.Api", "Yoklama.Api\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Yoklama.Api.Tests", "Yoklama.Api.Tests\Yoklama.Api.Tests.csproj", "{5E75E76B-441D-4949-B757-39375BAC81BD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Yoklama.Kamera.Tests", "Yoklama.Kamera.Tests\Yoklama.Kamera.Tests.csproj", "{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{5E75E76B-441D-4949-B757-39375BAC81BD}.Release|x64.Build.0 = Release|Any CPU
 		{5E75E76B-441D-4949-B757-39375BAC81BD}.Release|x86.ActiveCfg = Release|Any CPU
 		{5E75E76B-441D-4949-B757-39375BAC81BD}.Release|x86.Build.0 = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|x64.Build.0 = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Debug|x86.Build.0 = Debug|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|x64.ActiveCfg = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|x64.Build.0 = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|x86.ActiveCfg = Release|Any CPU
+		{B3C1F7A2-4D58-4E0B-9A67-2F1E8C5D7034}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

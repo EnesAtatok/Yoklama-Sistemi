@@ -79,6 +79,21 @@ export function CanliOturumSayfasi() {
   const islemdeRef = useRef(false);
   islemdeRef.current = islemdekiOgrenciId !== null || kapatiliyor;
 
+  const yenileniyorRef = useRef(false);
+  const tekrarYenileRef = useRef(false);
+  const acikRef = useRef(true);
+  useEffect(() => {
+    acikRef.current = true;
+    return () => {
+      acikRef.current = false;
+    };
+  }, []);
+
+  /** Yerelde bir satır değişti: o sırada yolda olan liste yanıtı eskidi, yeniden istensin. */
+  const listeyiDegistiSay = () => {
+    if (yenileniyorRef.current) tekrarYenileRef.current = true;
+  };
+
   /** Gelen öğrenciyi 4 saniye vurgular ve köşede bildirim olarak gösterir. */
   const geliseVurguYap = useCallback((satir: OgrenciYoklamaSatiri) => {
     setSonGelen(satir);
@@ -89,6 +104,47 @@ export function CanliOturumSayfasi() {
       setSonGelen(null);
     }, 4000);
   }, []);
+
+  /**
+   * Listeyi "yükleniyor" göstermeden sunucudan yeniler. Elle düzeltme sürerken bekler; istek yoldayken liste
+   * değişirse eski yanıtı kullanmayıp yeniden ister. Geçici hatada birkaç kez dener.
+   */
+  const sessizYenile = useCallback(async () => {
+    if (!ogretmen) return;
+    if (yenileniyorRef.current) {
+      tekrarYenileRef.current = true;
+      return;
+    }
+    yenileniyorRef.current = true;
+    const bekle = (ms: number) => new Promise((tamam) => window.setTimeout(tamam, ms));
+    try {
+      for (let hataSayisi = 0; acikRef.current && hataSayisi < 5; ) {
+        if (islemdeRef.current) {
+          await bekle(300);
+          continue;
+        }
+        tekrarYenileRef.current = false;
+        try {
+          const veri = await panelServisi.oturumDetayiGetir(oturumId, ogretmen.id, veriKaynagi, token);
+          if (!acikRef.current) return;
+          if (tekrarYenileRef.current || islemdeRef.current) continue;
+          setDetay((mevcut) => {
+            if (mevcut) {
+              const yeni = yeniGeleniBul(mevcut.ogrenciler, veri.ogrenciler);
+              if (yeni) geliseVurguYap(yeni);
+            }
+            return veri;
+          });
+          return;
+        } catch {
+          hataSayisi++;
+          await bekle(3000);
+        }
+      }
+    } finally {
+      yenileniyorRef.current = false;
+    }
+  }, [ogretmen, oturumId, veriKaynagi, token, geliseVurguYap]);
 
   const oturumuYukle = useCallback(async () => {
     if (!ogretmen || Number.isNaN(oturumId)) return;
@@ -133,7 +189,23 @@ export function CanliOturumSayfasi() {
         setSignalRDurum(yeniDurum);
         setSignalRHata(mesaj);
       },
+      onYenilemeGerekli: () => void sessizYenile(),
+      onYoklamaGeriAlindi: (ogrenciId) => {
+        listeyiDegistiSay();
+        setDetay((mevcut) =>
+          mevcut &&
+          metrikleriYenidenHesapla(
+            mevcut,
+            mevcut.ogrenciler.map((satir) =>
+              satir.ogrenciId === ogrenciId
+                ? { ...satir, geldi: false, zaman: null, kaynak: null, mesafe: null }
+                : satir
+            )
+          )
+        );
+      },
       onYoklamaAlindi: (olay: YoklamaAlindiOlayi) => {
+        listeyiDegistiSay();
         setDetay((mevcut) => {
           if (!mevcut) return mevcut;
           let bulunanSatir: OgrenciYoklamaSatiri | null = null;
@@ -163,30 +235,16 @@ export function CanliOturumSayfasi() {
       }
       void abonelik.kapat();
     };
-  }, [detay?.oturum.id, detay?.oturum.durum, veriKaynagi, token, geliseVurguYap]);
+  }, [detay?.oturum.id, detay?.oturum.durum, veriKaynagi, token, geliseVurguYap, sessizYenile]);
 
   // Canlı bağlantı yoksa (ör. /hub erişilemiyor) liste arka planda düzenli yenilenir;
   // böylece kameradan gelenler sayfayı elle yenilemeden görünür.
   const canliCalisiyor = signalRDurum === 'bagli' || signalRDurum === 'simulasyon';
   useEffect(() => {
     if (!ogretmen || !detay || detay.oturum.durum !== 'acik' || canliCalisiyor) return;
-    const t = window.setInterval(async () => {
-      if (islemdeRef.current) return; // elle düzeltme sürerken listeyi ezme
-      try {
-        const veri = await panelServisi.oturumDetayiGetir(oturumId, ogretmen.id, veriKaynagi, token);
-        setDetay((mevcut) => {
-          if (mevcut) {
-            const yeni = yeniGeleniBul(mevcut.ogrenciler, veri.ogrenciler);
-            if (yeni) geliseVurguYap(yeni);
-          }
-          return veri;
-        });
-      } catch {
-        // geçici hata: bir sonraki turda tekrar denenir
-      }
-    }, SESSIZ_YENILEME_MS);
+    const t = window.setInterval(() => void sessizYenile(), SESSIZ_YENILEME_MS);
     return () => window.clearInterval(t);
-  }, [ogretmen, detay?.oturum.id, detay?.oturum.durum, canliCalisiyor, oturumId, veriKaynagi, token, geliseVurguYap]);
+  }, [ogretmen, detay?.oturum.id, detay?.oturum.durum, canliCalisiyor, sessizYenile]);
 
   const elleDuzelt = async (ogrenci: OgrenciYoklamaSatiri, yeniGeldiDurumu: boolean) => {
     if (!detay) return;
@@ -201,6 +259,7 @@ export function CanliOturumSayfasi() {
         token
       );
 
+      listeyiDegistiSay();
       const simdiIso = new Date(Date.now() + 3 * 3600 * 1000)
         .toISOString()
         .replace('Z', '+03:00')

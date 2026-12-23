@@ -99,7 +99,9 @@ export function girisYanitiEsle(ham: HamNesne, varsayilanEposta: string): GirisY
         eposta: metinAl(ham, 'eposta', 'Eposta') || varsayilanEposta,
       };
 
-  return { token, ogretmen };
+  const rol = metinAl(ham, 'rol', 'Rol') === 'mudur' ? 'mudur' : 'ogretmen';
+
+  return { token, ogretmen, rol };
 }
 
 export function dersEsle(ham: HamNesne): Ders {

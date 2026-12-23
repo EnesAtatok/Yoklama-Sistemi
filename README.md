@@ -145,6 +145,10 @@ Kamera, tanıdığı öğrenciyi `Yoklama.Api` sunucusuna gönderir; öğretmen 
 
 - Öğrenci, yanlış tanımaya karşı **5 kare üst üste** tanınınca gönderilir; bir oturumda her öğrenci bir kez gönderilir.
 - Yalnızca öğrenci numarasıyla (10 hane) kaydedilmiş yüzler gönderilir; eski (artık kaldırılmış) **Yüzü Kaydet** ile isimle kaydedilenler gönderilmez.
+- Derse kayıtlı olmadığı ya da rızası olmadığı için reddedilen öğrenci hâlâ kameradaysa 30 saniye sonra yeniden denenir;
+  öğretmen bu arada öğrenciyi derse eklediyse yoklaması aynı oturumda işlenir.
+- Numara sunucuda başka bir ad soyadla kayıtlıysa o numaranın yoklaması, ders kaydı ve silmesi gönderilmez (o kişinin
+  kaydı değişmesin). Numarayı ya da adı düzeltip öğrenciyi yeniden kaydedin; sunucudaki ad düzeltildiyse kamera programını yeniden açın.
 - Sonuçlar **Ayarlar → Gönderim kaydı** listesinde görünür: `✓ geldi`, `= zaten kayıtlı`, `+` öğrenci sunucuya kaydedildi,
   `−` öğrenci sunucudan silindi, `✗` ret (rıza yok, derse kayıtlı değil...).
 - Sunucuya giden her iş (yoklama, öğrenci kaydı, öğrenci silme) `TrainedFaces/gonderilecekler.json` kuyruğuna yazılır
@@ -228,7 +232,8 @@ Diğer projeler:
 | `Yoklama.Api` | Sunucu (ASP.NET Core, SQLite) |
 | `Yoklama.Ortak` | Sunucu ve programların ortak modelleri ve kuralları (varsayılan sunucu adresi dahil) |
 | `Yoklama.Arayuz` | Masaüstü programlarının ortak görünümü (Avalonia): tema, kart, rozet, anahtar, mesaj pencereleri |
-| `Yoklama.Panel` | Öğretmen web paneli (React) |
+| `Yoklama.Kamera.Tests` | Kameranın gönderim kuyruğunun testleri |
+| `Yoklama.Panel` | Öğretmen ve müdür web paneli (React) |
 | `Yoklama.Ogretmen` | Öğretmen masaüstü programı (Avalonia) |
 | `Yoklama.Baslatici` | Tek tıkla başlatıcı (`YoklamaSistemi`); ana klasördeki `Yoklama Sistemi.cmd` (Windows) ve `Yoklama Sistemi.command` (macOS) bunu açar |
 
@@ -236,4 +241,4 @@ Diğer projeler:
 
 - Canlılık kontrolü yok: telefondaki fotoğrafla tanınmak mümkün (doğruluk testinde ölçülüyor).
 - Kamera bilgisayarında rıza geri alma ya da ad düzeltme ekranı yok (sunucuda `PUT /api/ogrenciler/{no}` hazır).
-- Sunucuda aynı numara başka bir adla kayıtlıysa öğrenci sunucuya kaydedilemez (`OGRENCI_NO_KULLANIMDA`); Gönderimler listesinde `✗` ile görünür, elle düzeltilmeli.
+- Sunucuda aynı numara başka bir adla kayıtlıysa öğrenci sunucuya kaydedilemez (`OGRENCI_NO_KULLANIMDA`) ve yoklaması alınmaz; Gönderim kaydında `✗` ile görünür, elle düzeltilmeli.

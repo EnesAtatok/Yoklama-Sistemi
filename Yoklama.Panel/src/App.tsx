@@ -5,14 +5,19 @@ import { CanliOturumSayfasi } from './pages/CanliOturumSayfasi';
 import { DerslerSayfasi } from './pages/DerslerSayfasi';
 import { GecmisOturumlarSayfasi } from './pages/GecmisOturumlarSayfasi';
 import { GirisSayfasi } from './pages/GirisSayfasi';
+import { MudurSayfasi } from './pages/MudurSayfasi';
 import { OgrenciRaporSayfasi } from './pages/OgrenciRaporSayfasi';
 import { OturumDetaySayfasi } from './pages/OturumDetaySayfasi';
 import { RaporlarSayfasi } from './pages/RaporlarSayfasi';
+import type { KullaniciRolu } from './api/swagger-types';
 
-function KorumaliYerlesim() {
-  const { girisYapildiMi } = useAuth();
+function KorumaliYerlesim({ rol: gerekenRol }: { rol: KullaniciRolu }) {
+  const { girisYapildiMi, rol } = useAuth();
   if (!girisYapildiMi) {
     return <Navigate to="/giris" replace />;
+  }
+  if (rol !== gerekenRol) {
+    return <Navigate to={rol === 'mudur' ? '/mudur' : '/dersler'} replace />;
   }
 
   return (
@@ -32,7 +37,11 @@ export function App() {
         <Routes>
           <Route path="/giris" element={<GirisSayfasi />} />
 
-          <Route element={<KorumaliYerlesim />}>
+          <Route element={<KorumaliYerlesim rol="mudur" />}>
+            <Route path="/mudur" element={<MudurSayfasi />} />
+          </Route>
+
+          <Route element={<KorumaliYerlesim rol="ogretmen" />}>
             <Route path="/dersler" element={<DerslerSayfasi />} />
             <Route path="/oturumlar" element={<GecmisOturumlarSayfasi />} />
             <Route path="/oturumlar/:id/canli" element={<CanliOturumSayfasi />} />

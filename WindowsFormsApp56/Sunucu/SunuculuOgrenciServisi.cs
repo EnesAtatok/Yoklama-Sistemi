@@ -66,11 +66,12 @@ namespace WindowsFormsApp56
             if (string.IsNullOrWhiteSpace(ogrenciNo)) return _yerel.Sil(ogrenciNo);
             ogrenciNo = ogrenciNo.Trim();
 
+            string ad = _yerel.AdSoyadGetir(ogrenciNo); // sunucuda aynı kişi mi diye bakmak için, silmeden önce
             bool silindi = _yerel.Sil(ogrenciNo);
             // Henüz gönderilmemiş kaydı ve yoklamaları gönderme; sunucudaki kaydı sil.
             // Yerelde kayıt yoksa da (yarım kalmış silme tekrarlanıyor) sunucuya silme gönderilir; 404 sorun değil.
             _kutu.OgrenciIsleriniKaldir(ogrenciNo);
-            _kutu.Ekle(new BekleyenIs { Tur = IsTuru.OgrenciSil, OgrenciNo = ogrenciNo });
+            _kutu.Ekle(new BekleyenIs { Tur = IsTuru.OgrenciSil, OgrenciNo = ogrenciNo, AdSoyad = ad });
             OgrenciSilindi?.Invoke(ogrenciNo);
             return silindi;
         }

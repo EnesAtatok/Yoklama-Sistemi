@@ -1,16 +1,20 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   kayitliAuthGetir,
   kayitliAuthKaydet,
+  oturumBittiDinle,
   panelServisi,
   varsayilanVeriKaynagiGetir,
   type VeriKaynagiModu,
 } from '../api/istemci';
-import type { Ogretmen } from '../api/swagger-types';
+import type { KullaniciRolu, Ogretmen } from '../api/swagger-types';
 
 interface AuthBaglamiDegeri {
   ogretmen: Ogretmen | null;
   token: string | null;
+  rol: KullaniciRolu;
+  /** Token sunucuda geçersiz olduğu için çıkış yapıldıysa true (giriş sayfası açıklama gösterir). */
+  oturumSuresiDoldu: boolean;
   veriKaynagi: VeriKaynagiModu;
   girisYapildiMi: boolean;
   girisYap: (eposta: string, sifre: string, mod: VeriKaynagiModu) => Promise<void>;
@@ -24,6 +28,8 @@ export function AuthSaglayici({ children }: { children: React.ReactNode }) {
 
   const [ogretmen, setOgretmen] = useState<Ogretmen | null>(baslangic?.ogretmen ?? null);
   const [token, setToken] = useState<string | null>(baslangic?.token ?? null);
+  const [rol, setRol] = useState<KullaniciRolu>(baslangic?.rol ?? 'ogretmen');
+  const [oturumSuresiDoldu, setOturumSuresiDoldu] = useState(false);
   const [veriKaynagi, setVeriKaynagi] = useState<VeriKaynagiModu>(
     baslangic?.veriKaynagi ?? varsayilanVeriKaynagiGetir()
   );
@@ -32,30 +38,48 @@ export function AuthSaglayici({ children }: { children: React.ReactNode }) {
     const yanit = await panelServisi.girisYap({ eposta, sifre }, mod);
     setOgretmen(yanit.ogretmen);
     setToken(yanit.token);
+    setRol(yanit.rol);
+    setOturumSuresiDoldu(false);
     setVeriKaynagi(mod);
     kayitliAuthKaydet({
       token: yanit.token,
       ogretmen: yanit.ogretmen,
       veriKaynagi: mod,
+      rol: yanit.rol,
     });
   }, []);
 
   const cikisYap = useCallback(() => {
     setOgretmen(null);
     setToken(null);
+    setRol('ogretmen');
+    setOturumSuresiDoldu(false);
     kayitliAuthKaydet(null);
   }, []);
+
+  useEffect(
+    () =>
+      oturumBittiDinle((gecersizToken) => {
+        // Yeniden girişten önce gönderilmiş bir isteğin geç yanıtı yeni oturumu kapatmasın
+        if (gecersizToken !== token) return;
+        cikisYap();
+        setOturumSuresiDoldu(true);
+      }),
+    [token, cikisYap]
+  );
 
   const deger = useMemo<AuthBaglamiDegeri>(
     () => ({
       ogretmen,
       token,
+      rol,
+      oturumSuresiDoldu,
       veriKaynagi,
       girisYapildiMi: Boolean(ogretmen && token),
       girisYap,
       cikisYap,
     }),
-    [ogretmen, token, veriKaynagi, girisYap, cikisYap]
+    [ogretmen, token, rol, oturumSuresiDoldu, veriKaynagi, girisYap, cikisYap]
   );
 
   return <AuthContext.Provider value={deger}>{children}</AuthContext.Provider>;

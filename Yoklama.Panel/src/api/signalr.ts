@@ -30,17 +30,26 @@ interface AbonelikSecenekleri {
   token: string | null;
   apiBaseUrl?: string;
   onYoklamaAlindi: YoklamaDinleyici;
+  /** Öğretmen "gelmedi" işaretledi (bu sekmeden, başka sekmeden ya da öğretmen programından). */
+  onYoklamaGeriAlindi: (ogrenciId: number) => void;
+  /**
+   * Liste sunucudan yeniden alınmalı: dersin öğrencileri değişti, oturum bitti ya da bağlantı (yeniden)
+   * kuruldu ve arada olay kaçmış olabilir.
+   */
+  onYenilemeGerekli: () => void;
   onDurumDegisti: (durum: SignalRDurum, hataMesaji?: string) => void;
 }
+
+const ABONE_OLUNAMADI = 'Oturumun canlı yayınına abone olunamadı.';
 
 /**
  * İş Bölümü ve Akış dokümanındaki SignalR sözleşmesi:
  * - Hub adresi: `/hub/yoklama`
- * - Olay adı: `YoklamaAlindi`
+ * - Olaylar: `YoklamaAlindi`, `YoklamaGeriAlindi`, `OturumListesiDegisti`, `OturumBitti`
  * - Panel yalnızca açık oturumun grubuna abone olur.
  */
 export function oturumCanliYayininaAboneOl(secenekler: AbonelikSecenekleri): YoklamaHubAboneligi {
-  const { oturumId, veriKaynagi, token, apiBaseUrl = '', onYoklamaAlindi, onDurumDegisti } = secenekler;
+  const { oturumId, veriKaynagi, token, apiBaseUrl = '', onYoklamaAlindi, onYoklamaGeriAlindi, onYenilemeGerekli, onDurumDegisti } = secenekler;
 
   if (veriKaynagi === 'mock') {
     if (!yerelDinleyiciler.has(oturumId)) {
@@ -84,6 +93,16 @@ export function oturumCanliYayininaAboneOl(secenekler: AbonelikSecenekleri): Yok
 
   baglanti.on('YoklamaAlindi', olayIsleyici);
   baglanti.on('yoklamaAlindi', olayIsleyici);
+  baglanti.on('YoklamaGeriAlindi', (hamVeri: unknown) => {
+    if (iptalEdildi || !hamVeri || typeof hamVeri !== 'object') return;
+    const olay = yoklamaAlindiOlayiEsle(hamVeri as Record<string, unknown>);
+    if (olay.oturumId === oturumId) onYoklamaGeriAlindi(olay.ogrenciId);
+  });
+  const yenile = () => {
+    if (!iptalEdildi) onYenilemeGerekli();
+  };
+  baglanti.on('OturumListesiDegisti', yenile);
+  baglanti.on('OturumBitti', yenile);
 
   baglanti.onreconnecting(() => {
     if (!iptalEdildi) onDurumDegisti('yeniden-baglaniyor');
@@ -91,8 +110,10 @@ export function oturumCanliYayininaAboneOl(secenekler: AbonelikSecenekleri): Yok
 
   baglanti.onreconnected(async () => {
     if (iptalEdildi) return;
-    await oturumGrubunaKatil(baglanti, oturumId);
-    onDurumDegisti('bagli');
+    const katildi = await oturumGrubunaKatil(baglanti, oturumId);
+    if (iptalEdildi) return;
+    onDurumDegisti(katildi ? 'bagli' : 'hata', katildi ? undefined : ABONE_OLUNAMADI);
+    yenile();
   });
 
   baglanti.onclose((hata) => {
@@ -109,8 +130,10 @@ export function oturumCanliYayininaAboneOl(secenekler: AbonelikSecenekleri): Yok
         await baglanti.stop();
         return;
       }
-      await oturumGrubunaKatil(baglanti, oturumId);
-      onDurumDegisti('bagli');
+      const katildi = await oturumGrubunaKatil(baglanti, oturumId);
+      if (iptalEdildi) return;
+      onDurumDegisti(katildi ? 'bagli' : 'hata', katildi ? undefined : ABONE_OLUNAMADI);
+      yenile(); // sayfa yüklendikten sonra, abone olmadan önce gelenler
     })
     .catch((err: unknown) => {
       if (iptalEdildi) return;
@@ -140,18 +163,20 @@ export function oturumCanliYayininaAboneOl(secenekler: AbonelikSecenekleri): Yok
 /**
  * K2 sunucusunun grup abonelik metodunun adına karşı esnek katılım:
  * Sunucu query string (`?oturumId=`) kullanıyorsa metot çağrısı sessizce geçilir,
- * açık metot bekliyorsa yaygın Türkçe/İngilizce adlar sırayla denenir.
+ * açık metot bekliyorsa yaygın Türkçe/İngilizce adlar sırayla denenir. Hiçbiri olmazsa false döner;
+ * o zaman olay gelmeyeceği için sayfa düzenli yenilemeye geçer.
  */
-async function oturumGrubunaKatil(baglanti: HubConnection, oturumId: number): Promise<void> {
+async function oturumGrubunaKatil(baglanti: HubConnection, oturumId: number): Promise<boolean> {
   const olasiMetotlar = ['OturumaAboneOl', 'OturumaKatil', 'GrubaKatil', 'JoinSession'];
   for (const metot of olasiMetotlar) {
     try {
       await baglanti.invoke(metot, oturumId);
-      return;
+      return true;
     } catch {
       // Sunucuda bu metot tanımlı değilse bir sonrakini dene
     }
   }
+  return false;
 }
 
 async function oturumGrubundanAyril(baglanti: HubConnection, oturumId: number): Promise<void> {

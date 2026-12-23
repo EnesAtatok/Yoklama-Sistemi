@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Kamera programının sunucuyla konuşan kısmının testleri. Program arayüz ve OpenCV'ye bağlı olduğu için proje
+    başvurusu yerine yalnızca arayüzden bağımsız kaynak dosyaları burada da derlenir.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\WindowsFormsApp56\Sunucu\*.cs" LinkBase="Kamera" />
+    <Compile Include="..\WindowsFormsApp56\Kayit\IOgrenciServisi.cs" LinkBase="Kamera" />
+    <Compile Include="..\WindowsFormsApp56\Kayit\OgrenciKayitIstegi.cs" LinkBase="Kamera" />
+    <Compile Include="..\WindowsFormsApp56\Kayit\YerelOgrenciServisi.cs" LinkBase="Kamera" />
+    <ProjectReference Include="..\Yoklama.Ortak\Yoklama.Ortak.csproj" />
+  </ItemGroup>
+
+</Project>

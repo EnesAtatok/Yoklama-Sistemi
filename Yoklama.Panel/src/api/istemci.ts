@@ -14,6 +14,7 @@ import type {
   DersOzeti,
   GirisIstegi,
   GirisYaniti,
+  KullaniciRolu,
   Ogrenci,
   OgrenciYoklamaSatiri,
   Ogretmen,
@@ -40,11 +41,19 @@ export interface KayitliOturumBilgisi {
   token: string;
   ogretmen: Ogretmen;
   veriKaynagi: VeriKaynagiModu;
+  /** Eski kayıtlarda yoktur; öğretmen sayılır. */
+  rol?: KullaniciRolu;
 }
 
+/**
+ * Sahte veri modu yalnızca geliştirme sunucusunda (npm run dev) vardır. Yayın derlemesinde .env ne derse desin
+ * kapalıdır: şifre denetlemez ve öğretmen fark etmeden sahte veriyle çalışabilirdi.
+ */
+export const SAHTE_VERI_KULLANILABILIR: boolean = import.meta.env.DEV;
+
 export function varsayilanVeriKaynagiGetir(): VeriKaynagiModu {
-  const envMod = import.meta.env.VITE_VERI_KAYNAGI;
-  return envMod === 'api' ? 'api' : 'mock';
+  if (!SAHTE_VERI_KULLANILABILIR) return 'api';
+  return import.meta.env.VITE_VERI_KAYNAGI === 'api' ? 'api' : 'mock';
 }
 
 export function apiBaseUrlGetir(): string {
@@ -57,6 +66,8 @@ export function kayitliAuthGetir(): KayitliOturumBilgisi | null {
     if (!ham) return null;
     const veri = JSON.parse(ham) as KayitliOturumBilgisi;
     if (!veri?.ogretmen?.id || !veri?.token) return null;
+    // Eski bir derlemeden kalmış sahte oturum yayında geçerli sayılmaz
+    if (veri.veriKaynagi !== 'api' && !SAHTE_VERI_KULLANILABILIR) return null;
     return veri;
   } catch {
     return null;
@@ -144,6 +155,17 @@ export function mockOrnekOgretmenleriGetir(): Ogretmen[] {
   return db.ogretmenler.map(({ id, adSoyad, eposta }) => ({ id, adSoyad, eposta }));
 }
 
+type OturumBittiDinleyici = (token: string) => void;
+let oturumBittiDinleyici: OturumBittiDinleyici | null = null;
+
+/** Sunucu bir token'ı kabul etmediğinde (401) çağrılacak işlev; AuthContext giriş sayfasına döndürür. */
+export function oturumBittiDinle(dinleyici: OturumBittiDinleyici): () => void {
+  oturumBittiDinleyici = dinleyici;
+  return () => {
+    if (oturumBittiDinleyici === dinleyici) oturumBittiDinleyici = null;
+  };
+}
+
 /**
  * İsteği gönderir; başarılıysa ham yanıtı döner, değilse sunucunun hata mesajıyla Error fırlatır.
  * Gövdeyi okumaz: JSON için apiIstek, dosya (Excel) indirme için K4'ün raporIstemci.ts'si kullanır.
@@ -167,8 +189,15 @@ export async function apiYanitAl(
     yanit = await fetch(url, { ...ayarlar, headers: basliklar });
   } catch {
     throw new Error(
-      'Sunucuya ulaşılamadı. K2 API sunucusunun çalıştığından emin olun veya Sahte Veri modunu kullanın.'
+      SAHTE_VERI_KULLANILABILIR
+        ? 'Sunucuya ulaşılamadı. K2 API sunucusunun çalıştığından emin olun veya Sahte Veri modunu kullanın.'
+        : 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.'
     );
+  }
+
+  if (yanit.status === 401 && token) {
+    oturumBittiDinleyici?.(token);
+    throw new Error('Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.');
   }
 
   if (!yanit.ok) {
@@ -288,6 +317,7 @@ export const panelServisi = {
           adSoyad: bulunan.adSoyad,
           eposta: bulunan.eposta,
         },
+        rol: 'ogretmen',
       };
     }
 

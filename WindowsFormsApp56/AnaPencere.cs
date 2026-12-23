@@ -486,6 +486,8 @@ namespace WindowsFormsApp56
 
             bool yeni = y.Durum == GonderimDurumu.Kaydedildi;
             bool zaten = y.Durum == GonderimDurumu.ZatenVardi;
+            if (isim.Tur == IsTuru.Yoklama && y.Durum == GonderimDurumu.Reddedildi)
+                _gonderici?.Reddedildi(isim.Yoklama.OturumId, no, y.Kod, DateTimeOffset.Now);
             string satir;
             switch (isim.Tur)
             {
@@ -498,6 +500,8 @@ namespace WindowsFormsApp56
                     break;
                 case IsTuru.OgrenciKaydet:
                     if (zaten) return; // açılıştaki eşitleme: sunucuda zaten var, gösterecek bir şey yok
+                    if (y.Kod == YoklamaIstemcisi.NumaraKullanimda)
+                        kamera.BildirimGoster(kim + " yoklamaya yazılamıyor", no + " numarası sunucuda başka birine kayıtlı", false);
                     satir = yeni ? "+ " + kim + " sunucuya kaydedildi"
                           : "✗ " + kim + " sunucuya kaydedilemedi: " + y.Mesaj;
                     break;

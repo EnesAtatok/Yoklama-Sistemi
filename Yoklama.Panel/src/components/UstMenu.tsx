@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export function UstMenu() {
-  const { ogretmen, veriKaynagi, cikisYap } = useAuth();
+  const { ogretmen, rol, veriKaynagi, cikisYap } = useAuth();
   const navigate = useNavigate();
 
   const cikisIsle = () => {
@@ -19,30 +19,41 @@ export function UstMenu() {
           </div>
           <div>
             <div className="marka-baslik">Yoklama Sistemi</div>
-            <div className="marka-alt">Öğretmen Paneli</div>
+            <div className="marka-alt">{rol === 'mudur' ? 'Müdür Paneli' : 'Öğretmen Paneli'}</div>
           </div>
         </div>
 
         <nav className="gezinme-baglantilari" aria-label="Ana menü">
-          <NavLink
-            to="/dersler"
-            className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
-          >
-            Derslerim
-          </NavLink>
-          <NavLink
-            to="/oturumlar"
-            end
-            className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
-          >
-            Geçmiş Oturumlar
-          </NavLink>
-          <NavLink
-            to="/raporlar"
-            className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
-          >
-            Raporlar
-          </NavLink>
+          {rol === 'mudur' ? (
+            <NavLink
+              to="/mudur"
+              className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
+            >
+              Ders Atama
+            </NavLink>
+          ) : (
+            <>
+              <NavLink
+                to="/dersler"
+                className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
+              >
+                Derslerim
+              </NavLink>
+              <NavLink
+                to="/oturumlar"
+                end
+                className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
+              >
+                Geçmiş Oturumlar
+              </NavLink>
+              <NavLink
+                to="/raporlar"
+                className={({ isActive }) => `gezinme-link ${isActive ? 'aktif' : ''}`}
+              >
+                Raporlar
+              </NavLink>
+            </>
+          )}
         </nav>
 
         <div className="kullanici-blok">

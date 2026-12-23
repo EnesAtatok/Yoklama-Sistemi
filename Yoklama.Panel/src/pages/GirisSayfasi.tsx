@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
+  SAHTE_VERI_KULLANILABILIR,
   mockOrnekOgretmenleriGetir,
   mockVeritabaniniSifirla,
   varsayilanVeriKaynagiGetir,
@@ -9,22 +10,25 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 export function GirisSayfasi() {
-  const { girisYapildiMi, girisYap } = useAuth();
+  const { girisYapildiMi, girisYap, rol, oturumSuresiDoldu } = useAuth();
   const navigate = useNavigate();
 
   const [veriKaynagi, setVeriKaynagi] = useState<VeriKaynagiModu>(() =>
     varsayilanVeriKaynagiGetir()
   );
-  const [eposta, setEposta] = useState('selin.karaca@ornek.edu.tr');
-  const [sifre, setSifre] = useState('123456');
+  const [eposta, setEposta] = useState(veriKaynagi === 'mock' ? 'selin.karaca@ornek.edu.tr' : '');
+  const [sifre, setSifre] = useState(veriKaynagi === 'mock' ? '123456' : '');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgiMesaji, setBilgiMesaji] = useState<string | null>(null);
 
-  const ornekOgretmenler = useMemo(() => mockOrnekOgretmenleriGetir(), []);
+  const ornekOgretmenler = useMemo(
+    () => (SAHTE_VERI_KULLANILABILIR ? mockOrnekOgretmenleriGetir() : []),
+    []
+  );
 
   if (girisYapildiMi) {
-    return <Navigate to="/dersler" replace />;
+    return <Navigate to={rol === 'mudur' ? '/mudur' : '/dersler'} replace />;
   }
 
   const gonder = async (e: React.FormEvent) => {
@@ -34,7 +38,7 @@ export function GirisSayfasi() {
     setYukleniyor(true);
     try {
       await girisYap(eposta, sifre, veriKaynagi);
-      navigate('/dersler', { replace: true });
+      navigate('/', { replace: true }); // App, role göre /dersler ya da /mudur'a yönlendirir
     } catch (err: unknown) {
       setHata(err instanceof Error ? err.message : 'Giriş yapılırken bir hata oluştu.');
     } finally {
@@ -66,30 +70,38 @@ export function GirisSayfasi() {
           <p>Ders oturumlarını başlatın, canlı yoklamayı izleyin ve kayıtları yönetin.</p>
         </div>
 
-        <div className="mod-secici" role="radiogroup" aria-label="Çalışma modu seçimi">
-          <button
-            type="button"
-            className={`mod-secenek ${veriKaynagi === 'mock' ? 'aktif' : ''}`}
-            onClick={() => {
-              setVeriKaynagi('mock');
-              setHata(null);
-            }}
-          >
-            <strong>Sahte Veri Modu</strong>
-            <span>ornek-veri.json ile çevrimdışı çalışır</span>
-          </button>
-          <button
-            type="button"
-            className={`mod-secenek ${veriKaynagi === 'api' ? 'aktif' : ''}`}
-            onClick={() => {
-              setVeriKaynagi('api');
-              setHata(null);
-            }}
-          >
-            <strong>Gerçek Sunucu (API)</strong>
-            <span>POST /api/auth/giris + SignalR</span>
-          </button>
-        </div>
+        {SAHTE_VERI_KULLANILABILIR && (
+          <div className="mod-secici" role="radiogroup" aria-label="Çalışma modu seçimi">
+            <button
+              type="button"
+              className={`mod-secenek ${veriKaynagi === 'mock' ? 'aktif' : ''}`}
+              onClick={() => {
+                setVeriKaynagi('mock');
+                setHata(null);
+              }}
+            >
+              <strong>Sahte Veri Modu</strong>
+              <span>ornek-veri.json ile çevrimdışı çalışır</span>
+            </button>
+            <button
+              type="button"
+              className={`mod-secenek ${veriKaynagi === 'api' ? 'aktif' : ''}`}
+              onClick={() => {
+                setVeriKaynagi('api');
+                setHata(null);
+              }}
+            >
+              <strong>Gerçek Sunucu (API)</strong>
+              <span>POST /api/auth/giris + SignalR</span>
+            </button>
+          </div>
+        )}
+
+        {oturumSuresiDoldu && !hata && (
+          <div className="uyari uyari-hata" role="alert">
+            Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.
+          </div>
+        )}
 
         {hata && (
           <div className="uyari uyari-hata" role="alert">
@@ -107,7 +119,11 @@ export function GirisSayfasi() {
           <label className="form-etiket">
             Kurumsal E-posta
             <input
-              type="email"
+              // type="email" değil: tarayıcı "müdür@..." gibi Türkçe harfli adresleri geçersiz sayıp formu göndermiyor
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               className="form-girdi"
               value={eposta}
               onChange={(e) => setEposta(e.target.value)}
